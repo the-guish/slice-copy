@@ -191,8 +191,6 @@ The spec says the upper bound is "determined and always in the past" but never s
 ### 4. Partition value enumeration is an acknowledged gap
 ADR-004 explicitly defers this: *"How byte-flow enumerates partition values is an orchestration concern, not a connector contract concern."* But no spec or ADR covers the orchestration side. Without this, partitioned pipelines can't be implemented — byte-flow doesn't know what partition values to iterate over, and the source interface has no `get_partition_values()` method.
 
-### 5. Primary key declaration is missing
-Upsert destinations need to know the primary key. The spec never defines where primary keys come from — is it part of `Schema`? A field in the pipeline YAML? Discovered by the destination? This blocks both `Schema` modeling and destination contract design.
 
 ### 6. Package boundary between `byte-flow` and `byte-flow-core` is ambiguous
 The spec says *"byte-flow"* is the library and *"byte-flow-core"* provides reference implementations. But it also says *"byte-flow-core must be able to run standalone."* It's unclear whether the abstract interfaces (`Page`, `Source`, `Destination`, `ConfigProvider`, `CheckpointStore`) live in a `byte-flow` base package that `byte-flow-core` depends on, or if everything ships as a single `byte-flow-core` package with no separate abstractions package.

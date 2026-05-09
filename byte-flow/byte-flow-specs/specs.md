@@ -49,6 +49,8 @@ destination:
    connector: (postgres, snowflake, s3, local folder are typical. API-based destinations like GitHub or Jira are supported as long as source and destination schemas match exactly.)
    # byte-flow does not perform any transformation or field mapping. It transports data as-is.
 
+primary_key: (list of one or more field names that uniquely identify a record. Used by upsert destinations to detect existing rows. Required.)
+
 partition_strategy: (optional)
    partition_key: (none, or a field available in the source stream)
    partition_key_bucketing:
