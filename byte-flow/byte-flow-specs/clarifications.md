@@ -7,20 +7,30 @@ Design decisions and clarifications for the byte-flow spec. Answers are kept as 
 ## Data Handling
 
 
-### How are schemas discovered and validated?
-Does byte-flow inspect the source schema? Does it enforce that source and destination schemas match before running?
-
-### How are schema changes handled?
-What happens when the source adds a column, removes one, or changes a type between runs?
 
 ### What are the write semantics at the destination — upsert or append?
 If a record with the same primary key already exists, is it updated or duplicated?
 
+> **Answer:**
+> That will be dependant on each destination implementation details.
+
 ### How are duplicates handled at page boundaries?
 If `updated_at` timestamps overlap between runs (clock skew, page size alignment), what prevents duplicate ingestion?
 
+> **Answer:**
+> They don't overlap. The checkpoint design produces strictly sequential, non-overlapping time ranges (`updated_at > page_begin` with an upper bound in the past). byte-flow never requests the same range twice, so there is no page-boundary duplicate scenario.
+>
+> Residual edge cases (e.g. a source with late-committing transactions) are absorbed by upsert destinations, which is the expected common case. Append-only destinations accept duplicates as an inherent trade-off of the append model.
+>
+> byte-flow adds no deduplication layer — doing so would violate minimal footprint and duplicate logic that destinations already handle natively. See ADR-003.
+
 ### Are pages expected to be ordered by `updated_at`?
 What if a source cannot guarantee ordering?
+
+> **Answer:**
+> Records inside a page do not need to be ordered. Each request to a source will always result in a single page.
+>
+> If the external source requires pagination (e.g. byte-flow requested `2026-05-08 13:00` to `2026-05-08 14:00`), the source may loop over the API calls (or equivalent) internally and respond with a single page.
 
 ---
 
