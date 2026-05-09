@@ -1,12 +1,13 @@
 
 ## CONSTITUTION
 
-- project name: byte-flow-
+- project name: byte-flow
 - domain: a python library that does the E and the L in the ETL. It provides abstract workflow patterns for synchronizing two datasources, source and destination.
 - You can write your connectors for: Files, Databases, APIs. byte-flow- will take care of:
    - incremental updates
    - backfill
    - checkpoint timestamps
+- two minimal, reference implementation are provided for standard SQL and file based in byte-flow-core
 
 ## CORE PRINCIPLES
    - minimal footprint and dependencies.
@@ -23,26 +24,24 @@
 
 source: a python class that can pull data from an external state provider
 destination: same for a sink
-slice: the output of a source on each request from byte-flow
-stream: connection of a source to a sync
-partition: a subset of a stream, for streams with partitions the slices will be per-partition
-channel: an identifier of the resource inside of the source
+page: the output of a source on each request from byte-flow
+pipeline: connection of a source to a destination
+partition: a subset of a pipeline, for pipelines with partitions the pages will be per-partition
+stream: an identifier of the resource inside of the source
 
 
 ## SPECS
 
-### partition keys
 
-byte-flow- handles partition keys, it could be a string, a number or a date. sources and destination must declare if they support partition keys. when a source declare supporting a partition key it should be able to return a "slice" per partition key. A destination supporting partition keys should be able to ingest a "slice" associated with a partition key. Some sources and destination may not support partition key, that's ok. If the user wants to create a new "stream" with partition key and either source or destination do not support it, byte-flow- will reject the creation.
 
-### stream definition
+### pipeline definition
 
-the user will define a new stream by declaring in a .yaml file:
+the user will define a new pipeline by declaring in a .yaml file:
 
 ```yaml
 source:
    connector: (postgres, jira, github, snowflake, s3, local folder)
-   channel: (table for databases connectors, or issues, users, for Jira, or Pull requests, repos, branches for Github, etc)
+   stream: (table for databases connectors, or issues, users, for Jira, or Pull requests, repos, branches for Github, etc)
    updated_timestamp_field: by default "updated_at"
    sync_from: starting date that will be used for backfiling limit.
 
@@ -51,25 +50,32 @@ destination:
    # byte-flow- does not do any transformation or field mapping. It transports data as it is.
 
 partition_strategy: (could be omitted)
-   partition_key: (none or a field available in source channel)
+   partition_key: (none or a field available in source stream)
    partition_key_bucketing: date_to_char (eg. yyyy-mm-dd or yyyy-mm-dd-hh24 or just yyyy-mm) mod for int values eg % 1000 or % 100000, etc. substr for strings
 ```
+
+### partition keys
+
+byte-flow- handles partition keys, it could be a string, a number or a date. sources and destination must declare if they support partition keys. when a source declare supporting a partition key it should be able to return a "page" per partition key. A destination supporting partition keys should be able to ingest a "page" associated with a partition key. Some sources and destination may not support partition key, that's ok. If the user wants to create a new "pipeline" with partition key and either source or destination do not support it, byte-flow- will reject the creation.
+
+The typical and preferred partition key is creation date.
+
 
 ### incremental runs
 
 when the user executes bytes-flow- in incremental mode, the flow will:
 
-- verify in the checkpoint table what was the last timestamp that stream did incrementally ran. name it slice_begin
-- query the source for a slice with updated_at greater than that slice_begin. optionally, if partition strategy is defined will request for a partition key. it will use the "slice_limit" at the source for the "up to" filter.
-- ingest the slice(s) in the destination
-- update the checkpoints table with the relevant timestamps for that stream ( and partition key if applicable)
+- verify in the checkpoint table what was the last timestamp that pipeline did incrementally ran. name it page_begin
+- query the source for a page with updated_at greater than that page_begin. optionally, if partition strategy is defined will request for a partition key. it will use the "page_limit" at the source for the "up to" filter.
+- ingest the page(s) in the destination
+- update the checkpoints table with the relevant timestamps for that pipeline ( and partition key if applicable)
 
 ### backfill
 
 when the user executes bytes-flow- in backfill mode, the flow will:
 
 - look for the required timestamps and partitions in the checkpoints table.
-- ask the sources for the corresponding slices by partitions
-- ingest the slices into destination
+- ask the sources for the corresponding pages by partitions
+- ingest the pages into destination
 - update checkpoints table
 
