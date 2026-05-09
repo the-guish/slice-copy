@@ -16,7 +16,7 @@ byte-flow does not implement any deduplication mechanism because its checkpoint 
 The incremental run flow works as follows:
 
 1. Read the checkpoint to obtain `page_begin` — the last successful sync timestamp.
-2. Request a page from the source where `updated_at > page_begin`, with an upper bound determined by `page_limit` and always in the past.
+2. Request a page from the source where `updated_at > page_begin`, with an upper bound determined  and always in the past.
 3. Ingest the page into the destination.
 4. Advance the checkpoint to the new upper bound.
 

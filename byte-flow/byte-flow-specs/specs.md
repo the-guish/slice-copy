@@ -69,7 +69,7 @@ The typical and preferred partition key is creation date.
 when the user executes byte-flow in incremental mode, the flow will:
 
 - read the checkpoint table to get the last successful sync timestamp for that pipeline — call it `page_begin`.
-- query the source for a page where `updated_at > page_begin`. If a partition strategy is defined, request pages per partition key. The source's `page_limit` determines the upper bound of each page.
+- query the source for a page where `updated_at > page_begin`. If a partition strategy is defined, request pages per partition key.
 - ingest the page(s) into the destination.
 - update the checkpoint table with the new timestamps for that pipeline (and partition key, if applicable).
 
