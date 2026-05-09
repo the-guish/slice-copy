@@ -2,35 +2,35 @@
 ## CONSTITUTION
 
 - project name: byte-flow
-- domain: a python library that does the E and the L in the ETL. It provides abstract workflow patterns for synchronizing two datasources, source and destination.
-- You can write your connectors for: Files, Databases, APIs. byte-flow- will take care of:
+- domain: a Python library that handles the Extract and Load stages of ETL. It provides abstract workflow patterns for synchronizing two data sources (source and destination).
+- You write your own connectors for: Files, Databases, APIs. byte-flow takes care of:
    - incremental updates
    - backfill
    - checkpoint timestamps
-- two minimal, reference implementation are provided for standard SQL and file based in byte-flow-core
+- two minimal reference implementations are provided for standard SQL and file-based connectors in byte-flow-core
 
 ## CORE PRINCIPLES
    - minimal footprint and dependencies.
-   - no pip requirements unless absolutely needed. any dependency added should be mainstream and mature, of the level of requests, fastapi, pandas, psycopg2, airflow
-   - it does not bring any infrastructure. you run it. Airflow is natively supported. but byte-flow--core should be able to run standalone, without airflow.
-   - A separate library should be created for Airflow integration.
+   - no pip requirements unless absolutely needed. any dependency added should be mainstream and mature (e.g. requests, pandas, psycopg2).
+   - byte-flow does not bring its own infrastructure. The user manages execution. Airflow is natively supported, but byte-flow-core must be able to run standalone without Airflow.
+   - a separate library should be created for Airflow integration.
 
 ## ARCHITECTURE AND CODING PRINCIPLES
-   - we don't use too granular unit tests, that makes refactors harder, we instead focus in high level integration tests that reach the different code paths throught setting up the right scenario.
-   - we rely on proper abstractions through abc or protocols with dependency injection.
-   - we don't use artificial mocks unless absolutely needed, when we do, we use specset=True
+   - no granular unit tests — they make refactors harder. Focus on high-level integration tests that cover different code paths by setting up the right scenarios.
+   - rely on proper abstractions through `abc` or `Protocol` with dependency injection.
+   - no artificial mocks unless absolutely needed. When used, always set `spec=True`.
 
 ## CONCEPTS
 
-source: a python class that can pull data from an external state provider
-destination: same for a sink
-page: the output of a source on each request from byte-flow
-pipeline: connection of a source to a destination
-partition: a subset of a pipeline, for pipelines with partitions the pages will be per-partition
-stream: an identifier of the resource inside of the source
+- **source**: a Python class that pulls data from an external data source.
+- **destination**: a Python class that writes data to an external data sink.
+- **page**: the unit of data returned by a source on each request from byte-flow.
+- **pipeline**: a connection from a source to a destination.
+- **partition**: a subset of a pipeline. For partitioned pipelines, pages are produced per partition.
+- **stream**: an identifier for a specific resource within a source (e.g. a table, an issue type).
 
 
-## SPECS
+## FUNCTIONAL SPECS
 
 
 
@@ -41,41 +41,44 @@ the user will define a new pipeline by declaring in a .yaml file:
 ```yaml
 source:
    connector: (postgres, jira, github, snowflake, s3, local folder)
-   stream: (table for databases connectors, or issues, users, for Jira, or Pull requests, repos, branches for Github, etc)
+   stream: (table for database connectors, or issues, users for Jira, or pull requests, repos, branches for GitHub, etc.)
    updated_timestamp_field: by default "updated_at"
-   sync_from: starting date that will be used for backfiling limit.
+   sync_from: starting date used as the backfill lower bound.
 
 destination:
-   connector: (postgres, snowflake, s3, local folder will be the typical use cases, API based like Github Jira are supported as far the source-destination are a perfect match)
-   # byte-flow- does not do any transformation or field mapping. It transports data as it is.
+   connector: (postgres, snowflake, s3, local folder are typical. API-based destinations like GitHub or Jira are supported as long as source and destination schemas match exactly.)
+   # byte-flow does not perform any transformation or field mapping. It transports data as-is.
 
-partition_strategy: (could be omitted)
-   partition_key: (none or a field available in source stream)
-   partition_key_bucketing: date_to_char (eg. yyyy-mm-dd or yyyy-mm-dd-hh24 or just yyyy-mm) mod for int values eg % 1000 or % 100000, etc. substr for strings
+partition_strategy: (optional)
+   partition_key: (none, or a field available in the source stream)
+   partition_key_bucketing:
+      # date fields: date_to_char with format (e.g. yyyy-mm-dd, yyyy-mm-dd-hh24, yyyy-mm)
+      # integer fields: modulo (e.g. % 1000, % 100000)
+      # string fields: substr
 ```
 
 ### partition keys
 
-byte-flow- handles partition keys, it could be a string, a number or a date. sources and destination must declare if they support partition keys. when a source declare supporting a partition key it should be able to return a "page" per partition key. A destination supporting partition keys should be able to ingest a "page" associated with a partition key. Some sources and destination may not support partition key, that's ok. If the user wants to create a new "pipeline" with partition key and either source or destination do not support it, byte-flow- will reject the creation.
+byte-flow handles partition keys of type string, integer, or date. Sources and destinations must declare whether they support partition keys. A source that supports partitions must be able to return a page per partition key. A destination that supports partitions must be able to ingest a page associated with a partition key. Some sources and destinations may not support partitions — that is valid. If a pipeline is defined with a partition strategy but either the source or destination does not support it, byte-flow will reject the pipeline definition.
 
 The typical and preferred partition key is creation date.
 
 
 ### incremental runs
 
-when the user executes bytes-flow- in incremental mode, the flow will:
+when the user executes byte-flow in incremental mode, the flow will:
 
-- verify in the checkpoint table what was the last timestamp that pipeline did incrementally ran. name it page_begin
-- query the source for a page with updated_at greater than that page_begin. optionally, if partition strategy is defined will request for a partition key. it will use the "page_limit" at the source for the "up to" filter.
-- ingest the page(s) in the destination
-- update the checkpoints table with the relevant timestamps for that pipeline ( and partition key if applicable)
+- read the checkpoint table to get the last successful sync timestamp for that pipeline — call it `page_begin`.
+- query the source for a page where `updated_at > page_begin`. If a partition strategy is defined, request pages per partition key. The source's `page_limit` determines the upper bound of each page.
+- ingest the page(s) into the destination.
+- update the checkpoint table with the new timestamps for that pipeline (and partition key, if applicable).
 
 ### backfill
 
-when the user executes bytes-flow- in backfill mode, the flow will:
+when the user executes byte-flow in backfill mode, the flow will:
 
-- look for the required timestamps and partitions in the checkpoints table.
-- ask the sources for the corresponding pages by partitions
-- ingest the pages into destination
-- update checkpoints table
+- identify the time ranges and partitions that need to be filled by consulting the checkpoint table and `sync_from`.
+- request the corresponding pages from the source, segmented by partition if applicable.
+- ingest the pages into the destination.
+- update the checkpoint table with the backfilled ranges.
 
