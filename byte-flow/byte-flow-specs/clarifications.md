@@ -36,12 +36,6 @@ What if a source cannot guarantee ordering?
 
 ## Connector Contract
 
-### What abstract methods must a source implement?
-e.g. `get_page()`, `supports_partitions()`, `get_schema()` — what is the full interface?
-
-### What abstract methods must a destination implement?
-e.g. `write_page()`, `supports_partitions()` — what is the full interface?
-
 ### Where do connection credentials live?
 Environment variables? A section in the pipeline YAML? A separate secrets backend?
 
