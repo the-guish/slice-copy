@@ -7,12 +7,12 @@
    - incremental updates
    - backfill
    - checkpoint timestamps
-- two minimal reference implementations are provided for standard SQL and file-based connectors in byte-flow-core
+- two minimal reference implementations are provided for standard SQL and file-based connectors in byte-flow core
 
 ## CORE PRINCIPLES
    - minimal footprint and dependencies.
    - no pip requirements unless absolutely needed. any dependency added should be mainstream and mature (e.g. requests, pandas, psycopg2).
-   - byte-flow does not bring its own infrastructure. The user manages execution. Airflow is natively supported, but byte-flow-core must be able to run standalone without Airflow.
+   - byte-flow does not bring its own infrastructure. The user manages execution. Airflow is natively supported, but byte-flow core must be able to run standalone without Airflow.
    - a separate library should be created for Airflow integration.
 
 ## ARCHITECTURE AND CODING PRINCIPLES
@@ -53,11 +53,25 @@ primary_key: (list of one or more field names that uniquely identify a record. U
 
 partition_strategy: (optional)
    partition_key: (none, or a field available in the source stream)
-   partition_key_bucketing:
-      # date fields: date_to_char with format (e.g. yyyy-mm-dd, yyyy-mm-dd-hh24, yyyy-mm)
-      # integer fields: modulo (e.g. % 1000, % 100000)
-      # string fields: substr
+   partition_resolution:
+      # date fields: time window size (e.g. hourly, daily, monthly)
+      # integer fields: range size (e.g. 1000, 10000, 100000)
+      # string fields: prefix length (e.g. 1, 2, 3)
 ```
+
+#### partition enumeration
+
+byte-flow derives partition values at runtime — no connector method is needed. The orchestrator uses:
+
+1. The `partition_key` field name and its data type from `source.get_schema()`.
+2. The `partition_resolution` from the pipeline config.
+3. The checkpoint (or `sync_from` if no checkpoint exists) as the starting point.
+
+For each partition, byte-flow computes a range on the partition key field and passes it to the source. The source filters records that fall within that range.
+
+**Backfill** always iterates through partitions when a partition strategy is configured.
+
+**Incremental** runs may either scan across all partitions using `updated_at` alone (partition key value is still tracked for checkpoint/destination purposes), or refresh only the latest N partitions. The exact strategy and configuration format are TBD.
 
 ### partition keys
 

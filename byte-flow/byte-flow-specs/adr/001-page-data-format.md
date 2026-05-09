@@ -49,7 +49,7 @@ Every `Page` implementation must support the records format. This guarantees tha
 
 ## Consequences
 
-- byte-flow-core has zero external dependencies in v1.
+- byte-flow core has zero external dependencies in v1.
 - Connector authors need no special libraries to implement a source or destination.
 - The `Page` abstraction and format enum are in place from v1, so adding pandas does not require a breaking change.
 - Sources that benefit from pandas internally (e.g. `pd.read_sql`) can use it in their own implementation and convert to records at the boundary, even before official pandas support ships.

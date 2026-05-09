@@ -41,7 +41,7 @@ Environment variables? A section in the pipeline YAML? A separate secrets backen
 
 > **Answer:**
 > There will be an abc class "ConfigProvider"
-> byte-flow-core will provide and implementation based on environment varibles
+> byte-flow core will provide and implementation based on environment varibles
 > User can extend it with other implementations.
 > Source and destination will receive an instance of ConfigProvider with the relevant credentials for each one.
 
@@ -63,7 +63,7 @@ Pipeline ID, partition key, last timestamp — anything else (run ID, status, ro
 ### What happens if two runs of the same pipeline execute concurrently?
 Is there any locking or concurrency control?
 
-> Out of the scope of byte-flow-core, but an important concept of byte-flow-air
+> Out of the scope of byte-flow core, but an important concept of byte-flow-air
 > byte-flow-air should close the bridge with Airflow and generate DAGs and tasks with the right concurrenty.
 
 ---
@@ -165,7 +165,7 @@ Beyond the checkpoint table, is there a record of past runs (start time, end tim
 
 ## Airflow Integration Boundary
 
-### What interface does byte-flow-core expose for the Airflow library to consume?
+### What interface does byte-flow core expose for the Airflow library to consume?
 A callable per pipeline? A class? How does the Airflow library turn a pipeline into a DAG/task?
 
 
@@ -185,25 +185,38 @@ The clarifications explicitly ask *"What is the checkpoint table schema?"* and l
 - What distinguishes an incremental checkpoint from a backfill checkpoint (confirmed to be separate)?
 - Does it store run metadata (run ID, status, row count) or just timestamps?
 
-### 3. `page_end` determination is unspecified
-The spec says the upper bound is "determined and always in the past" but never says *how*. Is it `now() - buffer`? Is the buffer configurable? Is it `min(now(), page_begin + fixed_interval)`? This also governs backfill page sizing — "one page per run" requires knowing the time-range width.
 
 ### 4. Partition value enumeration is an acknowledged gap
 ADR-004 explicitly defers this: *"How byte-flow enumerates partition values is an orchestration concern, not a connector contract concern."* But no spec or ADR covers the orchestration side. Without this, partitioned pipelines can't be implemented — byte-flow doesn't know what partition values to iterate over, and the source interface has no `get_partition_values()` method.
 
+> **Answer:**
+> byte-flow derives partition values at runtime from three inputs: the partition key data type (via `source.get_schema()`), the `partition_resolution` in the pipeline config, and the current checkpoint or `sync_from`.
+>
+> No `get_partition_values()` method is needed on the source. byte-flow computes the partition ranges itself and passes each range to the source via `get_page`.
+>
+> - **Datetime example** (hourly resolution, starting at `2001-12-25 00:00:00`): byte-flow requests the source for the range `2001-12-25 00:00:00` to `2001-12-25 01:00:00` with partition key value `2001-12-25_00`.
+> - **Integer example** (range size 10000, starting at `130000`): byte-flow requests the source for the range `130000` to `140000` with partition key value `130000`.
+>
+> **Backfill** always uses partitions if a partition strategy is configured.
+>
+> **Incremental** runs may scan all partitions by `updated_at` (partition key is tracked for checkpoints/destination only), or refresh only the latest N partitions. The exact incremental-with-partitions strategy is TBD.
 
-### 6. Package boundary between `byte-flow` and `byte-flow-core` is ambiguous
-The spec says *"byte-flow"* is the library and *"byte-flow-core"* provides reference implementations. But it also says *"byte-flow-core must be able to run standalone."* It's unclear whether the abstract interfaces (`Page`, `Source`, `Destination`, `ConfigProvider`, `CheckpointStore`) live in a `byte-flow` base package that `byte-flow-core` depends on, or if everything ships as a single `byte-flow-core` package with no separate abstractions package.
 
-### 7. `ConfigProvider` interface is undefined
-Clarifications confirm it's an abc class, but the contract is missing. Does it expose `get(key) -> str`? Structured access? Typed access? How does it relate to the pipeline YAML (which also carries configuration like connector type and stream)? This blocks constructor signatures for Source and Destination.
+### 6. Package boundary between `byte-flow` and `byte-flow core` is ambiguous
+The spec says *"byte-flow"* is the library and *"byte-flow core"* provides reference implementations. But it also says *"byte-flow core must be able to run standalone."* It's unclear whether the abstract interfaces (`Page`, `Source`, `Destination`, `ConfigProvider`, `CheckpointStore`) live in a `byte-flow` base package that `byte-flow core` depends on, or if everything ships as a single `byte-flow core` package with no separate abstractions package.
 
-### 8. Run engine / orchestrator is not specified
-No spec covers the component that ties everything together: parse YAML → read checkpoint → compute page range → call source → call destination → update checkpoint. Without this, you can't define the top-level class hierarchy or the entry point for CLI/Python invocation.
+> **Answer**
+> there will be two libraries
+> byte-flow, may contain a `byteflow.core` package. The library will contain (`Page`, `Source`, `Destination`, `ConfigProvider`, `CheckpointStore`) 
+> byte-flow-air. Will have airflow dependencies. Probably needs to be implemented as airflow provider.
+
+
 
 ### 9. Retry policy is TBD
-Marked explicitly as TBD. For standalone byte-flow-core (no Airflow), there's no defined behavior when a non-partitioned pipeline fails mid-run. This affects whether the orchestrator needs retry state and whether checkpoint updates are transactional.
+Marked explicitly as TBD. For standalone byte-flow core (no Airflow), there's no defined behavior when a non-partitioned pipeline fails mid-run. This affects whether the orchestrator needs retry state and whether checkpoint updates are transactional.
 
-### 10. Run history / audit trail has no schema or storage model
-Clarifications confirm "yes" to run history but define nothing — no schema, no storage abc, no relationship to the checkpoint store.
+> byte-flow core does not retry. it can run as a CLI or a python function. User must decide on retries.
 
+
+### How to handle config changes?
+Which one should raise errors? Which a backfill? What's the impact in incremental updates?

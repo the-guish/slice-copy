@@ -11,16 +11,6 @@ A question was raised about whether `updated_at` timestamps could overlap betwee
 
 byte-flow does not implement any deduplication mechanism because its checkpoint design already prevents overlapping requests, and residual edge cases are a destination concern.
 
-### No overlap by design
-
-The incremental run flow works as follows:
-
-1. Read the checkpoint to obtain `page_begin` — the last successful sync timestamp.
-2. Request a page from the source where `updated_at > page_begin`, with an upper bound determined  and always in the past.
-3. Ingest the page into the destination.
-4. Advance the checkpoint to the new upper bound.
-
-Because the lower bound is strictly exclusive (`>`) and the checkpoint advances to the upper bound of the previous run, consecutive runs produce non-overlapping time ranges. byte-flow never requests the same range twice.
 
 ### Destination owns write semantics
 

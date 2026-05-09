@@ -22,14 +22,16 @@ A source must implement the following abstract methods:
   The source has no authority to reject or alter the schema — it
   strictly reports what the external system provides. (See ADR-002.)
 
-- **`get_page(page_begin, page_end, partition_key_value) -> Page`**
+- **`get_page(page_begin, page_end, partition) -> Page`**
   `page_begin: datetime, page_end: datetime,`
-  `partition_key_value: str | None`
+  `partition: PartitionRange | None`
   Return records where `updated_at > page_begin` and
-  `updated_at <= page_end`. When `partition_key_value` is provided,
-  only records matching that partition are included. If the external
+  `updated_at <= page_end`. When `partition` is provided,
+  also filter records where the partition key field falls within
+  `partition.begin` and `partition.end`. If the external
   source requires multiple API calls or queries to satisfy the range,
   the source handles pagination internally and returns a single `Page`.
+  `PartitionRange` contains: `field: str`, `begin`, `end`, `key_value: str`.
 
 - **`supports_partitions() -> bool`**
   Declare whether this source can filter by partition key.
@@ -43,10 +45,10 @@ A destination must implement the following abstract methods:
   whether the destination can accept it. Returns `valid`, optional
   `message`, and optional `ignored_fields`. (See ADR-002.)
 
-- **`write_page(page, partition_key_value) -> None`**
-  `page: Page, partition_key_value: str | None`
+- **`write_page(page, partition) -> None`**
+  `page: Page, partition: PartitionRange | None`
   Write the page to the external data sink. When
-  `partition_key_value` is provided, the destination associates the
+  `partition` is provided, the destination associates the
   data with that partition. Write semantics (upsert, append, etc.)
   are an implementation detail of each destination.
 
@@ -62,7 +64,7 @@ This is consistent with the architecture principle of relying on proper abstract
 ### What the interface does not include
 
 - **Lifecycle hooks** (connect, disconnect, health check): not needed in v1. Connectors manage their own connections internally.
-- **Partition discovery** (e.g. `get_partition_values`): the partition key field and bucketing strategy are declared in the pipeline YAML. How byte-flow enumerates partition values is an orchestration concern, not a connector contract concern. This may be revisited if a clear need arises.
+- **Partition discovery** (e.g. `get_partition_values`): byte-flow derives partition values at runtime from the partition key data type (via `get_schema()`), the `partition_resolution` in the pipeline config, and the checkpoint or `sync_from`. No connector method is needed.
 - **Retry or error handling methods**: byte-flow's error and retry strategy is a separate concern. Connectors raise exceptions; the framework decides what to do with them.
 
 ## Consequences
