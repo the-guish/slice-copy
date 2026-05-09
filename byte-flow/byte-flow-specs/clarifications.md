@@ -6,8 +6,6 @@ Design decisions and clarifications for the byte-flow spec. Answers are kept as 
 
 ## Data Handling
 
-### What is the data format of a page?
-Are pages dicts, lists of dicts, pandas DataFrames, Arrow tables, or something else? This defines the connector contract.
 
 ### How are schemas discovered and validated?
 Does byte-flow inspect the source schema? Does it enforce that source and destination schemas match before running?

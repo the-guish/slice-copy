@@ -1,0 +1,89 @@
+# ADR-002: Schema Discovery and Validation
+
+**Status:** Accepted  
+**Date:** 2026-05-09
+
+## Context
+
+byte-flow transports data as-is between sources and destinations without transformation or field mapping. The page format (ADR-001) is `list[dict[str, Any]]` — effectively schemaless at the transport layer. However, connectors and pipelines still need a shared understanding of what fields exist and what types they carry, especially to detect breaking changes in external systems between runs.
+
+Two questions must be answered:
+
+1. **Discovery** — How does byte-flow learn what a source provides?
+2. **Validation** — How does byte-flow decide whether the destination can accept that data before moving it?
+
+## Decision
+
+### Supported data types
+
+byte-flow declares a canonical set of data types limited to Python built-in primitives.
+
+**v1 types:** `int`, `float`, `str`, `list`, `dict`
+
+Values may be nested (e.g. a `dict` containing a `list` of `dict`s), but the top-level record is always `dict[str, Any]`.
+
+### Field selection in the pipeline definition
+
+By default a pipeline pulls **all fields** from the source stream. The user may optionally restrict the field set using one of two mutually exclusive options:
+
+```yaml
+source:
+  connector: postgres
+  stream: orders
+  # Option A — pull only these fields:
+  include_fields:
+    - id
+    - customer_id
+    - total
+    - updated_at
+
+  # Option B — pull everything except these fields:
+  exclude_fields:
+    - internal_notes
+```
+
+Rules:
+
+- `include_fields` and `exclude_fields` **must not** appear together in the same pipeline definition. byte-flow rejects the definition if both are present.
+- The pipeline definition does **not** declare data types or a full schema — only the optional field list.
+
+### Source responsibility: schema introspection
+
+Every source must expose a `get_schema()` method. The source is responsible for introspecting the external data source (database catalog, API metadata, file headers, etc.) and returning the current schema.
+
+The source has **no authority to reject or alter** the schema. The external system has already changed; the source's role is strictly to **report** it.
+
+### Destination responsibility: schema validation and evolution
+
+Every destination must expose a `validate_schema()` method that receives the schema reported by the source and returns a result containing:
+
+| Field            | Type         | Required | Description                                                                 |
+|------------------|--------------|----------|-----------------------------------------------------------------------------|
+| `valid`          | `bool`       | yes      | Whether the destination can accept the schema.                              |
+| `message`        | `str`        | no       | Human-readable explanation when validation fails.                           |
+| `ignored_fields` | `list[str]`  | no       | Fields present in the source schema that the destination will silently skip. |
+
+The destination owns all schema-related decisions:
+
+- Leveraging its configuration, which byte-flow parses from the pipeline YAML and injects at construction.
+- Determining whether it can ingest the incoming schema.
+- Detecting schema drift when it tracks previous schemas (e.g. comparing against the target table's current columns).
+- Handling schema evolution as needed (e.g. adding new columns to the target table).
+
+### Pre-run validation flow
+
+At the beginning of **every** run — incremental or backfill — byte-flow executes the following sequence before any data is moved:
+
+1. Call `source.get_schema()` to obtain the current source schema.
+2. Apply `include_fields` / `exclude_fields` from the pipeline definition to produce the effective schema.
+3. Call `destination.validate_schema(effective_schema)`.
+4. If the destination returns `valid=False`, byte-flow raises `byteflow.UnsupportedSchemaException` with the destination's message and **stops processing**. The user must intervene (update the destination, adjust the pipeline definition, or evolve the target schema) before retrying.
+5. If the destination returns `valid=True`, the run proceeds normally.
+
+## Consequences
+
+- byte-flow never silently ingests data into an incompatible destination. Every run is preceded by an explicit compatibility check.
+- Schema evolution is a destination concern, not a framework concern. Different destinations can implement different strategies (strict, additive, permissive) without changes to byte-flow itself.
+- The source contract remains lightweight — introspect and report. Sources do not need to understand destination capabilities.
+- Field selection keeps pipeline definitions simple (no types, no full schema) while giving users control over what data travels through the pipeline.
+- Adding new canonical data types in future versions requires updating the type enum but does not change the discovery or validation flow.
