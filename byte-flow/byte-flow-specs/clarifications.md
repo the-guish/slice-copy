@@ -173,3 +173,39 @@ A callable per pipeline? A class? How does the Airflow library turn a pipeline i
 > byte-flow-air will have a generate_dags function
 > it will create a DAG for the incremental update and another for the backfill. User will pass the desired schedule to "generate_dags"
 > generate_dags will accept the config dir path as input.
+
+## Modeling
+
+### 1. `Schema` class is undefined
+ADR-002 and ADR-004 both reference `Schema` as a return/parameter type but never define its structure. What fields does it contain? Presumably a mapping of field names to canonical types — but the representation matters for modeling. Also: `bool`, `datetime`, `None`, and `bytes` are absent from the canonical type set (`int`, `float`, `str`, `list`, `dict`). Timestamps are core to byte-flow's checkpoint logic, yet there's no canonical way to represent them inside a record.
+
+### 2. Checkpoint schema is unanswered
+The clarifications explicitly ask *"What is the checkpoint table schema?"* and leave it unanswered. You can't model the checkpoint abc class or its implementations without knowing the fields. Key unknowns:
+- Is there a separate record per partition key value?
+- What distinguishes an incremental checkpoint from a backfill checkpoint (confirmed to be separate)?
+- Does it store run metadata (run ID, status, row count) or just timestamps?
+
+### 3. `page_end` determination is unspecified
+The spec says the upper bound is "determined and always in the past" but never says *how*. Is it `now() - buffer`? Is the buffer configurable? Is it `min(now(), page_begin + fixed_interval)`? This also governs backfill page sizing — "one page per run" requires knowing the time-range width.
+
+### 4. Partition value enumeration is an acknowledged gap
+ADR-004 explicitly defers this: *"How byte-flow enumerates partition values is an orchestration concern, not a connector contract concern."* But no spec or ADR covers the orchestration side. Without this, partitioned pipelines can't be implemented — byte-flow doesn't know what partition values to iterate over, and the source interface has no `get_partition_values()` method.
+
+### 5. Primary key declaration is missing
+Upsert destinations need to know the primary key. The spec never defines where primary keys come from — is it part of `Schema`? A field in the pipeline YAML? Discovered by the destination? This blocks both `Schema` modeling and destination contract design.
+
+### 6. Package boundary between `byte-flow` and `byte-flow-core` is ambiguous
+The spec says *"byte-flow"* is the library and *"byte-flow-core"* provides reference implementations. But it also says *"byte-flow-core must be able to run standalone."* It's unclear whether the abstract interfaces (`Page`, `Source`, `Destination`, `ConfigProvider`, `CheckpointStore`) live in a `byte-flow` base package that `byte-flow-core` depends on, or if everything ships as a single `byte-flow-core` package with no separate abstractions package.
+
+### 7. `ConfigProvider` interface is undefined
+Clarifications confirm it's an abc class, but the contract is missing. Does it expose `get(key) -> str`? Structured access? Typed access? How does it relate to the pipeline YAML (which also carries configuration like connector type and stream)? This blocks constructor signatures for Source and Destination.
+
+### 8. Run engine / orchestrator is not specified
+No spec covers the component that ties everything together: parse YAML → read checkpoint → compute page range → call source → call destination → update checkpoint. Without this, you can't define the top-level class hierarchy or the entry point for CLI/Python invocation.
+
+### 9. Retry policy is TBD
+Marked explicitly as TBD. For standalone byte-flow-core (no Airflow), there's no defined behavior when a non-partitioned pipeline fails mid-run. This affects whether the orchestrator needs retry state and whether checkpoint updates are transactional.
+
+### 10. Run history / audit trail has no schema or storage model
+Clarifications confirm "yes" to run history but define nothing — no schema, no storage abc, no relationship to the checkpoint store.
+
