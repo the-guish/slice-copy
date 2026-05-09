@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "byteflow"
+version = "0.1.0"
+description = "Extract and Load framework for synchronizing data sources"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+pandas = ["pandas>=2.0"]
+
+[project.scripts]
+byteflow = "byteflow.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/byteflow"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

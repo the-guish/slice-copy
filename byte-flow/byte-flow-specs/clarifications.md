@@ -190,7 +190,7 @@ The clarifications explicitly ask *"What is the checkpoint table schema?"* and l
 ADR-004 explicitly defers this: *"How byte-flow enumerates partition values is an orchestration concern, not a connector contract concern."* But no spec or ADR covers the orchestration side. Without this, partitioned pipelines can't be implemented — byte-flow doesn't know what partition values to iterate over, and the source interface has no `get_partition_values()` method.
 
 > **Answer:**
-> byte-flow derives partition values at runtime from three inputs: the partition key data type (via `source.get_schema()`), the `partition_resolution` in the pipeline config, and the current checkpoint or `sync_from`.
+g> byte-flow derives partition values at runtime from three inputs: the partition key data type (via `source.get_schema()`), the `partition_resolution` in the pipeline config, and the current checkpoint or `sync_from`.
 >
 > No `get_partition_values()` method is needed on the source. byte-flow computes the partition ranges itself and passes each range to the source via `get_page`.
 >
