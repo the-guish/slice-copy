@@ -2,8 +2,8 @@ source:
   connector: sqlite
   db_path: /tmp/chocolate_factory_source.db
   stream: orders
-  updated_timestamp_field: updated_at
-  sync_from: 2026-04-20T00:00:00
+  update_key: updated_at
+  seek_from: 2026-04-20T00:00:00
 
 destination:
   connector: sqlite
@@ -14,4 +14,4 @@ primary_key:
 
 partition_strategy:
   seek_key: created_at
-  partition_resolution: daily
+  seek_time_span: daily

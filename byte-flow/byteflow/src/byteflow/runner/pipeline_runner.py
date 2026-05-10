@@ -83,7 +83,7 @@ class Runner:
         connector = kwargs.pop("connector", None)
         if connector is None:
             raise ValueError("source.connector is required")
-        kwargs.pop("sync_from", None)
+        kwargs.pop("seek_from", None)
         if "partition_strategy" in config:
             kwargs.setdefault(
                 "seek_key", config["partition_strategy"]["seek_key"]
@@ -100,8 +100,8 @@ class Runner:
         dest_config.setdefault("stream", config["source"]["stream"])
         dest_config["primary_key"] = config["primary_key"]
         dest_config.setdefault(
-            "updated_timestamp_field",
-            config["source"].get("updated_timestamp_field", "updated_at"),
+            "update_key",
+            config["source"].get("update_key", "updated_at"),
         )
         return SQLDestination(backend=backend, **dest_config)
 
@@ -117,22 +117,22 @@ class Runner:
         self, pipeline: str, config: Dict[str, Any]
     ) -> PipelineConfig:
         source = config["source"]
-        sync_from = source["sync_from"]
-        if isinstance(sync_from, str):
-            sync_from = datetime.fromisoformat(sync_from)
+        seek_from = source["seek_from"]
+        if isinstance(seek_from, str):
+            seek_from = datetime.fromisoformat(seek_from)
         partition_strategy: Optional[PartitionStrategy] = None
         if "partition_strategy" in config:
             ps = config["partition_strategy"]
             partition_strategy = PartitionStrategy(
                 seek_key=ps["seek_key"],
-                partition_resolution=str(ps["partition_resolution"]),
+                seek_time_span=str(ps["seek_time_span"]),
             )
         return PipelineConfig(
             pipeline_id=pipeline,
             primary_key=list(config["primary_key"]),
-            sync_from=sync_from,
-            updated_timestamp_field=source.get(
-                "updated_timestamp_field", "updated_at"
+            seek_from=seek_from,
+            update_key=source.get(
+                "update_key", "updated_at"
             ),
             partition_strategy=partition_strategy,
         )

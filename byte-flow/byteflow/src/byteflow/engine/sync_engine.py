@@ -21,15 +21,15 @@ _DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}
 @dataclass(frozen=True)
 class PartitionStrategy:
     seek_key: str
-    partition_resolution: str
+    seek_time_span: str
 
 
 @dataclass(frozen=True)
 class PipelineConfig:
     pipeline_id: str
     primary_key: List[str]
-    sync_from: datetime
-    updated_timestamp_field: str = "updated_at"
+    seek_from: datetime
+    update_key: str = "updated_at"
     partition_strategy: Optional[PartitionStrategy] = None
 
 
@@ -125,7 +125,7 @@ class SyncEngine:
         dry_run: bool,
     ) -> Optional[Checkpoint]:
         page_begin = (
-            last_checkpoint.page_end if last_checkpoint else self._config.sync_from
+            last_checkpoint.page_end if last_checkpoint else self._config.seek_from
         )
         page_end = self._project_end()
         if page_begin >= page_end:
@@ -151,7 +151,7 @@ class SyncEngine:
         if partition is None:
             return last_checkpoint
         page = self._source.get_page(
-            self._config.sync_from, self._project_end(), partition=partition
+            self._config.seek_from, self._project_end(), partition=partition
         )
         if dry_run:
             return last_checkpoint
@@ -172,7 +172,7 @@ class SyncEngine:
     ) -> Optional[PartitionRange]:
         strategy = self._config.partition_strategy
         assert strategy is not None
-        if strategy.partition_resolution in _DATE_RESOLUTIONS:
+        if strategy.seek_time_span in _DATE_RESOLUTIONS:
             return self._next_date_partition(strategy, last_checkpoint)
         schema = self._source.get_schema()
         field_type = schema.fields.get(strategy.seek_key)
@@ -197,16 +197,16 @@ class SyncEngine:
         last_checkpoint: Optional[Checkpoint],
     ) -> Optional[PartitionRange]:
         begin = (
-            last_checkpoint.page_end if last_checkpoint else self._config.sync_from
+            last_checkpoint.page_end if last_checkpoint else self._config.seek_from
         )
         if begin >= self._project_end():
             return None
-        end = _advance_date(begin, strategy.partition_resolution)
+        end = _advance_date(begin, strategy.seek_time_span)
         return PartitionRange(
             field=strategy.seek_key,
             begin=begin,
             end=end,
-            key_value=_date_partition_label(begin, strategy.partition_resolution),
+            key_value=_date_partition_label(begin, strategy.seek_time_span),
         )
 
     def _next_int_partition(
@@ -215,11 +215,11 @@ class SyncEngine:
         last_checkpoint: Optional[Checkpoint],
     ) -> PartitionRange:
         try:
-            range_size = int(strategy.partition_resolution)
+            range_size = int(strategy.seek_time_span)
         except (TypeError, ValueError) as exc:
             raise ValueError(
-                f"integer partition_resolution must be an integer, got "
-                f"{strategy.partition_resolution!r}"
+                f"integer seek_time_span must be an integer, got "
+                f"{strategy.seek_time_span!r}"
             ) from exc
         if last_checkpoint is None or last_checkpoint.seek_key_value is None:
             begin = 0
@@ -260,7 +260,7 @@ def _advance_date(begin: datetime, resolution: str) -> datetime:
                                  hour=0, minute=0, second=0, microsecond=0)
         return begin.replace(month=begin.month + 1, day=1,
                              hour=0, minute=0, second=0, microsecond=0)
-    raise ValueError(f"unknown date partition_resolution: {resolution!r}")
+    raise ValueError(f"unknown date seek_time_span: {resolution!r}")
 
 
 def _date_partition_label(begin: datetime, resolution: str) -> str:
@@ -270,4 +270,4 @@ def _date_partition_label(begin: datetime, resolution: str) -> str:
         return begin.strftime("%Y-%m-%d")
     if resolution == "monthly":
         return begin.strftime("%Y-%m")
-    raise ValueError(f"unknown date partition_resolution: {resolution!r}")
+    raise ValueError(f"unknown date seek_time_span: {resolution!r}")

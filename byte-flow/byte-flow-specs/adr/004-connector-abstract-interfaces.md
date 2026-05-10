@@ -58,7 +58,7 @@ This is consistent with the architecture principle of relying on proper abstract
 ### What the interface does not include
 
 - **Lifecycle hooks** (connect, disconnect, health check): not needed in v1. Connectors manage their own connections internally.
-- **Partition discovery** (e.g. `get_partition_values`): byte-flow derives partition values at runtime from the partition key data type (via `get_schema()`), the `partition_resolution` in the pipeline config, and the checkpoint or `sync_from`. No connector method is needed.
+- **Partition discovery** (e.g. `get_partition_values`): byte-flow derives partition values at runtime from the partition key data type (via `get_schema()`), the `seek_time_span` in the pipeline config, and the checkpoint or `seek_from`. No connector method is needed.
 - **Retry or error handling methods**: byte-flow's error and retry strategy is a separate concern. Connectors raise exceptions; the framework decides what to do with them.
 
 ## Consequences

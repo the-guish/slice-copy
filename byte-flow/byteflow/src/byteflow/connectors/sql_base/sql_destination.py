@@ -16,14 +16,14 @@ class SQLDestination(Destination):
         backend: SQLBackend,
         stream: str,
         primary_key: List[str],
-        updated_timestamp_field: str = "updated_at",
+        update_key: str = "updated_at",
     ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
         self._backend = backend
         self._stream = stream
         self._primary_key = primary_key
-        self._updated_timestamp_field = updated_timestamp_field
+        self._update_key = update_key
 
     # ---- Destination contract ---------------------------------------------
 
@@ -71,8 +71,8 @@ class SQLDestination(Destination):
         p = self._backend.param_marker
         col_list = ", ".join(columns)
         where = [
-            f"{self._updated_timestamp_field} > {p}",
-            f"{self._updated_timestamp_field} <= {p}",
+            f"{self._update_key} > {p}",
+            f"{self._update_key} <= {p}",
         ]
         params: List[Any] = [page_begin, page_end]
         if partition is not None:

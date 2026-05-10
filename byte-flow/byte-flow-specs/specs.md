@@ -42,8 +42,8 @@ the user will define a new pipeline by declaring in a .yaml file:
 source:
    connector: (postgres, jira, github, snowflake, s3, local folder)
    stream: (table for database connectors, or issues, users for Jira, or pull requests, repos, branches for GitHub, etc.)
-   updated_timestamp_field: by default "updated_at"
-   sync_from: starting date used as the backfill lower bound.
+   update_key: by default "updated_at"
+   seek_from: starting date used as the backfill lower bound.
 
 destination:
    connector: (postgres, snowflake, s3, local folder are typical. API-based destinations like GitHub or Jira are supported as long as source and destination schemas match exactly.)
@@ -53,7 +53,7 @@ primary_key: (list of one or more field names that uniquely identify a record. U
 
 partition_strategy: (optional)
    seek_key: (none, or a field available in the source stream)
-   partition_resolution:
+   seek_time_span:
       # date fields: time window size (e.g. hourly, daily, monthly)
       # integer fields: range size (e.g. 1000, 10000, 100000)
       # string fields: prefix length (e.g. 1, 2, 3)
@@ -64,8 +64,8 @@ partition_strategy: (optional)
 byte-flow derives partition values at runtime — no connector method is needed. The orchestrator uses:
 
 1. The `seek_key` value (the field name in the source stream) and its data type from `source.get_schema()`.
-2. The `partition_resolution` from the pipeline config.
-3. The checkpoint (or `sync_from` if no checkpoint exists) as the starting point.
+2. The `seek_time_span` from the pipeline config.
+3. The checkpoint (or `seek_from` if no checkpoint exists) as the starting point.
 
 For each partition, byte-flow computes a range on the partition key field and passes it to the source. The source filters records that fall within that range.
 
@@ -94,7 +94,7 @@ when the user executes byte-flow in incremental mode, the flow will:
 
 when the user executes byte-flow in backfill mode, the flow will:
 
-- identify the time ranges and partitions that need to be filled by consulting the checkpoint table and `sync_from`. If no backfill checkpoint exists, backfill starts at `sync_from`.
+- identify the time ranges and partitions that need to be filled by consulting the checkpoint table and `seek_from`. If no backfill checkpoint exists, backfill starts at `seek_from`.
 - request the corresponding pages from the source, segmented by partition if applicable.
 - ingest the pages into the destination.
 - update the checkpoint table with the backfilled ranges.

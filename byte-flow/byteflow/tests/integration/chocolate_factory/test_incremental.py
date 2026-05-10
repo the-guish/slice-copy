@@ -67,7 +67,7 @@ SEED_RECORDS: List[Dict[str, Any]] = [
     },
 ]
 
-SYNC_FROM = datetime(2026, 4, 20)
+SEEK_FROM = datetime(2026, 4, 20)
 WIDE_BEGIN = datetime(1970, 1, 1)
 WIDE_END = datetime(9999, 12, 31)
 
@@ -97,11 +97,11 @@ def incremental_then_backfill(
     config = PipelineConfig(
         pipeline_id="orders",
         primary_key=["order_id"],
-        sync_from=SYNC_FROM,
-        updated_timestamp_field="updated_at",
+        seek_from=SEEK_FROM,
+        update_key="updated_at",
         partition_strategy=PartitionStrategy(
             seek_key="created_at",
-            partition_resolution="daily",
+            seek_time_span="daily",
         ),
     )
     engine = SyncEngine(

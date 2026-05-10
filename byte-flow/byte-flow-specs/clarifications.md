@@ -102,7 +102,7 @@ Can a run be safely re-executed without side effects (duplicate rows, corrupted 
 Fixed-width intervals? Source-driven? Configurable?
 
 > ** Answer **
-> on each backfill request byte-flow will start from the last backfill checkpoint (different from the incremental checkpoint) and will complete one page per run. If no checkpoint is present will use sync_from of the pipeline config.
+> on each backfill request byte-flow will start from the last backfill checkpoint (different from the incremental checkpoint) and will complete one page per run. If no checkpoint is present will use seek_from of the pipeline config.
 
 
 ### Can backfill and incremental run concurrently on the same pipeline?
@@ -190,7 +190,7 @@ The clarifications explicitly ask *"What is the checkpoint table schema?"* and l
 ADR-004 explicitly defers this: *"How byte-flow enumerates partition values is an orchestration concern, not a connector contract concern."* But no spec or ADR covers the orchestration side. Without this, partitioned pipelines can't be implemented — byte-flow doesn't know what partition values to iterate over, and the source interface has no `get_partition_values()` method.
 
 > **Answer:**
-g> byte-flow derives partition values at runtime from three inputs: the partition key data type (via `source.get_schema()`), the `partition_resolution` in the pipeline config, and the current checkpoint or `sync_from`.
+g> byte-flow derives partition values at runtime from three inputs: the partition key data type (via `source.get_schema()`), the `seek_time_span` in the pipeline config, and the current checkpoint or `seek_from`.
 >
 > No `get_partition_values()` method is needed on the source. byte-flow computes the partition ranges itself and passes each range to the source via `get_page`.
 >

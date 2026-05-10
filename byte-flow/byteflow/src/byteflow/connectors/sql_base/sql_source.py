@@ -15,7 +15,7 @@ class SQLSource(Source):
         self,
         backend: SQLBackend,
         stream: str,
-        updated_timestamp_field: str = "updated_at",
+        update_key: str = "updated_at",
         seek_key: Optional[str] = None,
         include_fields: Optional[List[str]] = None,
         exclude_fields: Optional[List[str]] = None,
@@ -26,7 +26,7 @@ class SQLSource(Source):
             )
         self._backend = backend
         self._stream = stream
-        self._updated_timestamp_field = updated_timestamp_field
+        self._update_key = update_key
         self._seek_key = seek_key
         self._include_fields = include_fields
         self._exclude_fields = exclude_fields
@@ -60,9 +60,9 @@ class SQLSource(Source):
         all_columns = self._backend.introspect_columns(self._stream)
         if not all_columns:
             raise ValueError(f"table {self._stream!r} has no columns")
-        if self._updated_timestamp_field not in all_columns:
+        if self._update_key not in all_columns:
             raise ValueError(
-                f"cursor field {self._updated_timestamp_field!r} "
+                f"cursor field {self._update_key!r} "
                 f"does not exist in table {self._stream!r}"
             )
         if self._seek_key is not None and self._seek_key not in all_columns:
@@ -94,8 +94,8 @@ class SQLSource(Source):
         p = self._backend.param_marker
         col_list = ", ".join(columns) if columns else "*"
         where = [
-            f"{self._updated_timestamp_field} > {p}",
-            f"{self._updated_timestamp_field} <= {p}",
+            f"{self._update_key} > {p}",
+            f"{self._update_key} <= {p}",
         ]
         params: List[Any] = [page_begin, page_end]
         if partition is not None:
