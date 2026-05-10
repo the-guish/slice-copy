@@ -7,7 +7,11 @@ from typing import Any, Dict, Optional
 import yaml
 
 from byteflow.core.contracts.interfaces import AuthManager
-from byteflow.core.contracts.types import PipelineConfig, ReplicationStrategy
+from byteflow.core.contracts.types import (
+    Checkpoint,
+    PipelineConfig,
+    ReplicationStrategy,
+)
 from byteflow.core.engine.engine import ReplicationEngine
 from byteflow.core.registry.registry import load_providers, registry
 
@@ -32,6 +36,50 @@ def setup_engine(
         state_store_auth_manager,
         state_store_config,
     )
+
+
+def run_incremental(
+    config_dir: Path,
+    pipeline: str,
+    state_store_provider_key: str,
+    source_auth_manager: Optional[AuthManager] = None,
+    destination_auth_manager: Optional[AuthManager] = None,
+    state_store_auth_manager: Optional[AuthManager] = None,
+    state_store_config: Optional[Dict[str, Any]] = None,
+    dry_run: bool = False,
+) -> Optional[Checkpoint]:
+    engine = setup_engine(
+        config_dir=config_dir,
+        pipeline=pipeline,
+        state_store_provider_key=state_store_provider_key,
+        source_auth_manager=source_auth_manager,
+        destination_auth_manager=destination_auth_manager,
+        state_store_auth_manager=state_store_auth_manager,
+        state_store_config=state_store_config,
+    )
+    return engine.run_incremental(dry_run=dry_run)
+
+
+def run_backfill(
+    config_dir: Path,
+    pipeline: str,
+    state_store_provider_key: str,
+    source_auth_manager: Optional[AuthManager] = None,
+    destination_auth_manager: Optional[AuthManager] = None,
+    state_store_auth_manager: Optional[AuthManager] = None,
+    state_store_config: Optional[Dict[str, Any]] = None,
+    dry_run: bool = False,
+) -> Optional[Checkpoint]:
+    engine = setup_engine(
+        config_dir=config_dir,
+        pipeline=pipeline,
+        state_store_provider_key=state_store_provider_key,
+        source_auth_manager=source_auth_manager,
+        destination_auth_manager=destination_auth_manager,
+        state_store_auth_manager=state_store_auth_manager,
+        state_store_config=state_store_config,
+    )
+    return engine.run_backfill(dry_run=dry_run)
 
 
 def _setup_from_config(

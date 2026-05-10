@@ -111,17 +111,16 @@ This split means you can schedule incremental at high frequency (every few minut
 ```python
 from airflow.decorators import task
 from pathlib import Path
-from byteflow.core.execution.execution import setup_engine
+from byteflow.core.execution.execution import run_incremental
 
 @task
 def sync_orders():
-    engine = setup_engine(
+  run_incremental(
         config_dir=Path("/opt/airflow/pipelines"),
         pipeline="orders",
         state_store_provider_key="sqlite",
         state_store_config={"db_path": "/opt/airflow/state/byteflow.db"},
     )
-    engine.run_incremental()  # or backfill
 ```
 
 No Airflow-specific adapters needed. The engine is a plain Python object — call it from tasks, scripts, lambdas, or anywhere else.
