@@ -76,3 +76,14 @@ class SQLBackend(ABC):
                 cursor.close()
         finally:
             conn.close()
+
+    def upsert(
+        self,
+        table: str,
+        records: List[Dict[str, Any]],
+        primary_key: List[str],
+    ) -> None:
+        columns = list(records[0].keys())
+        sql = self.build_upsert_sql(table, columns, primary_key)
+        rows = [tuple(record[c] for c in columns) for record in records]
+        self.executemany(sql, rows)

@@ -1,20 +1,15 @@
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, List
 
-from byteflow.connectors.sql_base.sql_backend import SQLBackend
+import byteflow.connectors.sqlite  # noqa: F401  (registers the sqlite provider)
 from byteflow.connectors.sql_base.sql_destination import SQLDestination
-from byteflow.connectors.sql_base.sql_source import SQLSource
-from byteflow.connectors.sqlite.sqlite import SQLiteBackend
-from byteflow.contracts.interfaces import StateStore
-from byteflow.contracts.types import FieldType, PipelineConfig, Schema
-from byteflow.engine.sync_engine import (
-    ReplicationStrategy,
-    ReplicationEngine,
-)
-from byteflow.state.sql_state_store import StateStoreSQL
+from byteflow.contracts.types import FieldType, Schema
+from byteflow.runner.pipeline_runner import setup_engine
 
 
+CONFIG_DIR = Path(__file__).parent / "config"
 SOURCE_DB = Path("/tmp/chocolate_factory_source.db")
 WAREHOUSE_DB = Path("/tmp/chocolate_factory_warehouse.db")
 STATE_DB = Path("/tmp/chocolate_factory_state.db")
@@ -66,16 +61,8 @@ SEED_RECORDS: List[Dict[str, Any]] = [
     },
 ]
 
-SEEK_FROM = datetime(2026, 4, 20)
 WIDE_BEGIN = datetime(1970, 1, 1)
 WIDE_END = datetime(9999, 12, 31)
-
-
-def _insert(backend: SQLBackend, records: List[Dict[str, Any]]) -> None:
-    columns = list(records[0].keys())
-    sql = backend.build_upsert_sql("orders", columns, ["order_id"])
-    rows = [tuple(record[c] for c in columns) for record in records]
-    backend.executemany(sql, rows)
 
 
 def _read_destination_sorted(destination: SQLDestination) -> List[Dict[str, Any]]:
@@ -83,41 +70,29 @@ def _read_destination_sorted(destination: SQLDestination) -> List[Dict[str, Any]
     return sorted(records, key=lambda r: r["order_id"])
 
 
-def incremental_then_backfill(
-    source: SQLSource,
-    destination: SQLDestination,
-    src_backend: SQLBackend,
-    wh_backend: SQLBackend,
-    state_store: StateStore,
-) -> None:
-    src_backend.create_table("orders", ORDERS_SCHEMA, ["order_id"])
-    _insert(src_backend, SEED_RECORDS)
+def test_chocolate_factory_incremental_then_backfill():
+    for path in SQLITE_FILES:
+        path.unlink(missing_ok=True)
 
-    config = PipelineConfig(
-        pipeline_id="orders",
-        resource="orders",
-        source={"connector": "sqlite", "db_path": str(SOURCE_DB)},
-        destination={"connector": "sqlite", "db_path": str(WAREHOUSE_DB)},
-        replication_strategy=ReplicationStrategy(
-            primary_key=["order_id"],
-            seek_from=SEEK_FROM,
-            update_key="updated_at",
-            seek_key="created_at",
-            seek_time_span="daily",
-        ),
+    engine = setup_engine(
+        CONFIG_DIR,
+        "orders",
+        state_store_provider_key="sqlite",
+        state_store_auth_manager=SimpleNamespace(db_path=str(STATE_DB)),
     )
-    engine = ReplicationEngine(
-        source=source,
-        destination=destination,
-        config=config,
-        state_store=state_store,
-    )
+
+    src_backend = engine._source._backend
+    src_backend.create_table("orders", ORDERS_SCHEMA, ["order_id"])
+    src_backend.upsert("orders", SEED_RECORDS, ["order_id"])
 
     engine.run_incremental()
-    assert _read_destination_sorted(destination) == []
+    assert _read_destination_sorted(engine._destination) == []
 
     engine.run_backfill()
-    assert _read_destination_sorted(destination) == [SEED_RECORDS[1], SEED_RECORDS[2]]
+    assert _read_destination_sorted(engine._destination) == [
+        SEED_RECORDS[1],
+        SEED_RECORDS[2],
+    ]
 
     now_str = datetime.utcnow().isoformat(" ", timespec="microseconds")
     new_record = {
@@ -128,44 +103,19 @@ def incremental_then_backfill(
         "updated_at": now_str,
         "created_at": now_str,
     }
-    _insert(src_backend, [new_record])
+    src_backend.upsert("orders", [new_record], ["order_id"])
 
     engine.run_backfill()
-    assert _read_destination_sorted(destination) == [
+    assert _read_destination_sorted(engine._destination) == [
         SEED_RECORDS[1],
         SEED_RECORDS[2],
         SEED_RECORDS[3],
     ]
 
     engine.run_incremental()
-    assert _read_destination_sorted(destination) == [
+    assert _read_destination_sorted(engine._destination) == [
         SEED_RECORDS[1],
         SEED_RECORDS[2],
         SEED_RECORDS[3],
         new_record,
     ]
-
-
-def test_chocolate_factory_incremental_then_backfill():
-    for path in SQLITE_FILES:
-        path.unlink(missing_ok=True)
-
-    src_backend = SQLiteBackend(db_path=str(SOURCE_DB))
-    wh_backend = SQLiteBackend(db_path=str(WAREHOUSE_DB))
-    state_backend = SQLiteBackend(db_path=str(STATE_DB))
-
-    source = SQLSource(
-        backend=src_backend,
-        resource="orders",
-        seek_key="created_at",
-    )
-    destination = SQLDestination(
-        backend=wh_backend,
-        resource="orders",
-        primary_key=["order_id"],
-    )
-    state_store = StateStoreSQL(backend=state_backend)
-
-    incremental_then_backfill(
-        source, destination, src_backend, wh_backend, state_store
-    )
