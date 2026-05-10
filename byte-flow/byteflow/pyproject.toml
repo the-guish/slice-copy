@@ -7,7 +7,7 @@ name = "byteflow"
 version = "0.1.0"
 description = "Extract and Load framework for synchronizing data sources"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["pyyaml>=6.0"]
 
 [project.optional-dependencies]
 pandas = ["pandas>=2.0"]

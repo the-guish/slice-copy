@@ -1,11 +1,13 @@
 source:
-  connector: sql
+  connector: sqlite
+  db_path: /tmp/chocolate_factory_source.db
   stream: customers
   updated_timestamp_field: updated_at
   sync_from: 2026-01-01T00:00:00
 
 destination:
-  connector: sql
+  connector: sqlite
+  db_path: /tmp/chocolate_factory_warehouse.db
 
 primary_key:
   - customer_id

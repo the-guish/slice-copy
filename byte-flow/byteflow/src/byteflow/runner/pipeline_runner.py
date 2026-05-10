@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Dict, Optional, Type
+
+import yaml
+
+from byteflow.connectors.sqlite.sqlite_destination import SQLiteDestination
+from byteflow.connectors.sqlite.sqlite_source import SQLiteSource
+from byteflow.contracts.interfaces import Destination, Source
+from byteflow.engine.sync_engine import (
+    Checkpoint,
+    PartitionStrategy,
+    PipelineConfig,
+    SyncEngine,
+)
+
+
+SOURCE_REGISTRY: Dict[str, Type[Source]] = {
+    "sqlite": SQLiteSource,
+}
+
+DESTINATION_REGISTRY: Dict[str, Type[Destination]] = {
+    "sqlite": SQLiteDestination,
+}
+
+
+class Runner:
+    """Standalone entry point.
+
+    Loads ``<pipeline>.yaml`` from a config folder, resolves source and
+    destination connectors from the registries, builds a ``PipelineConfig``
+    and a ``SyncEngine``, and invokes the engine for the requested mode.
+    """
+
+    def __init__(self, config_dir: Path) -> None:
+        self._config_dir = Path(config_dir)
+
+    def run(
+        self,
+        pipeline: str,
+        mode: str,
+        last_checkpoint: Optional[Checkpoint] = None,
+        incremental_has_started: bool = False,
+    ) -> Optional[Checkpoint]:
+        config = self._load_config(pipeline)
+        source = self._build_source(config["source"])
+        destination = self._build_destination(config)
+        engine = SyncEngine(
+            source=source,
+            destination=destination,
+            config=self._build_pipeline_config(pipeline, config),
+        )
+        if mode == "incremental":
+            return engine.run_incremental(last_checkpoint)
+        if mode == "backfill":
+            return engine.run_backfill(
+                last_checkpoint, incremental_has_started=incremental_has_started
+            )
+        raise ValueError(f"unknown run mode: {mode!r}")
+
+    # ---- internals ---------------------------------------------------------
+
+    def _load_config(self, pipeline: str) -> Dict[str, Any]:
+        path = self._config_dir / f"{pipeline}.yaml"
+        if not path.is_file():
+            raise FileNotFoundError(f"pipeline config not found: {path}")
+        with path.open("r", encoding="utf-8") as fh:
+            data = yaml.safe_load(fh)
+        if not isinstance(data, dict):
+            raise ValueError(f"pipeline config {path} must be a mapping")
+        return data
+
+    def _build_source(self, source_config: Dict[str, Any]) -> Source:
+        kwargs = dict(source_config)
+        connector = kwargs.pop("connector", None)
+        if connector is None:
+            raise ValueError("source.connector is required")
+        kwargs.pop("sync_from", None)
+        cls = SOURCE_REGISTRY.get(connector)
+        if cls is None:
+            raise ValueError(f"unknown source connector: {connector!r}")
+        return cls(**kwargs)
+
+    def _build_destination(self, config: Dict[str, Any]) -> Destination:
+        dest_config = dict(config["destination"])
+        connector = dest_config.pop("connector", None)
+        if connector is None:
+            raise ValueError("destination.connector is required")
+        cls = DESTINATION_REGISTRY.get(connector)
+        if cls is None:
+            raise ValueError(f"unknown destination connector: {connector!r}")
+        dest_config.setdefault("stream", config["source"]["stream"])
+        dest_config["primary_key"] = config["primary_key"]
+        return cls(**dest_config)
+
+    def _build_pipeline_config(
+        self, pipeline: str, config: Dict[str, Any]
+    ) -> PipelineConfig:
+        source = config["source"]
+        sync_from = source["sync_from"]
+        if isinstance(sync_from, str):
+            sync_from = datetime.fromisoformat(sync_from)
+        partition_strategy: Optional[PartitionStrategy] = None
+        if "partition_strategy" in config:
+            ps = config["partition_strategy"]
+            partition_strategy = PartitionStrategy(
+                partition_key=ps["partition_key"],
+                partition_resolution=str(ps["partition_resolution"]),
+            )
+        return PipelineConfig(
+            pipeline_id=pipeline,
+            primary_key=list(config["primary_key"]),
+            sync_from=sync_from,
+            updated_timestamp_field=source.get(
+                "updated_timestamp_field", "updated_at"
+            ),
+            partition_strategy=partition_strategy,
+        )
