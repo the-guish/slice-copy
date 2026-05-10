@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List
 
-from byteflow.contracts.interfaces import Destination
+from byteflow.contracts.interfaces import Destination, Resource
 from byteflow.contracts.types import FieldType, PipelineConfig, Schema
 from byteflow.execution.execution import (
     _build_pipeline_config,
@@ -95,6 +95,8 @@ def test_chocolate_factory_incremental_then_backfill():
 
 
 def test_chocolate_factory_json():
+    for path in SQLITE_FILES:
+        path.unlink(missing_ok=True)
     for d in JSON_DIRS:
         shutil.rmtree(d, ignore_errors=True)
 
@@ -114,15 +116,18 @@ def incremental_then_backfill(pipeline_config: PipelineConfig):
         state_store_auth_manager=SimpleNamespace(db_path=str(STATE_DB)),
     )
 
-    src_resource = engine._source._resource
-    src_resource.create_table("orders", ORDERS_SCHEMA, ["order_id"])
+    destination: Destination = engine._destination # type: ignore
+    assert isinstance(destination, Destination)
+    src_resource: Resource = engine._source._resource  # type: ignore
+    assert isinstance(src_resource, Resource)
+    src_resource.prepare("orders", ORDERS_SCHEMA, ["order_id"])
     src_resource.upsert("orders", SEED_RECORDS, ["order_id"])
 
     engine.run_incremental()
-    assert _read_destination_sorted(engine._destination) == seed_state()
+    assert _read_destination_sorted(destination) == seed_state()
 
     engine.run_backfill()
-    assert _read_destination_sorted(engine._destination) == seed_state(2, 3)
+    assert _read_destination_sorted(destination) == seed_state(2, 3)
 
     now_str = datetime.utcnow().isoformat(" ", timespec="microseconds")
     new_record = {
@@ -136,7 +141,7 @@ def incremental_then_backfill(pipeline_config: PipelineConfig):
     src_resource.upsert("orders", [new_record], ["order_id"])
 
     engine.run_backfill()
-    assert _read_destination_sorted(engine._destination) == seed_state(2, 3, 4)
+    assert _read_destination_sorted(destination) == seed_state(2, 3, 4)
 
     engine.run_incremental()
-    assert _read_destination_sorted(engine._destination) == seed_state(2, 3, 4) + [new_record]
+    assert _read_destination_sorted(destination) == seed_state(2, 3, 4) + [new_record]

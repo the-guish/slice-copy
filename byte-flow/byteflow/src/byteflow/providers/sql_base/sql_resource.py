@@ -27,11 +27,11 @@ class SQLResource(Resource):
         ...
 
     @abstractmethod
-    def introspect_columns(self, table: str) -> Dict[str, FieldType]:
+    def introspect_fields(self, table: str) -> Dict[str, FieldType]:
         ...
 
     @abstractmethod
-    def create_table(
+    def prepare(
         self, table: str, schema: Schema, primary_key: List[str]
     ) -> None:
         ...
@@ -101,7 +101,7 @@ class SQLResource(Resource):
         partition: Optional[PartitionRange],
         update_key: str,
     ) -> Page:
-        columns = list(self.introspect_columns(table).keys())
+        columns = list(self.introspect_fields(table).keys())
         if not columns:
             return RecordsPage([])
         p = self.param_marker

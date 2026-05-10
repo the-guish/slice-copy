@@ -26,7 +26,7 @@ class StateStoreSQL(StateStore):
 
     def __init__(self, resource: SQLResource) -> None:
         self._resource = resource
-        self._resource.create_table(_TABLE, _SCHEMA, _PK)
+        self._resource.prepare(_TABLE, _SCHEMA, _PK)
 
     def get_checkpoint(self, pipeline_id: str, mode: str) -> Optional[Checkpoint]:
         p = self._resource.param_marker

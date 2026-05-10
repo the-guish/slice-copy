@@ -33,11 +33,11 @@ class Resource(ABC):
     """
 
     @abstractmethod
-    def introspect_columns(self, table: str) -> Dict[str, FieldType]:
+    def introspect_fields(self, table: str) -> Dict[str, FieldType]:
         ...
 
     @abstractmethod
-    def create_table(
+    def prepare(
         self, table: str, schema: Schema, primary_key: List[str]
     ) -> None:
         ...

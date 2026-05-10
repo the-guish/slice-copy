@@ -96,14 +96,14 @@ class LocalJsonResource(Resource):
     def __init__(self, data_dir: Path) -> None:
         self._data_dir = Path(data_dir)
 
-    def introspect_columns(self, table: str) -> Dict[str, FieldType]:
+    def introspect_fields(self, table: str) -> Dict[str, FieldType]:
         records = _read_records(self._table_dir(table))
         if not records:
             return {}
         sample = records[0]
         return {k: _infer_field_type(v) for k, v in sample.items()}
 
-    def create_table(
+    def prepare(
         self, table: str, schema: Schema, primary_key: List[str]
     ) -> None:
         self._table_dir(table).mkdir(parents=True, exist_ok=True)
@@ -157,7 +157,7 @@ class LocalJsonSource(Source):
         self._seek_key = seek_key
 
     def get_schema(self) -> Schema:
-        columns = self._resource.introspect_columns(self._table)
+        columns = self._resource.introspect_fields(self._table)
         if not columns:
             raise ValueError(
                 f"resource {self._table!r} has no records"
@@ -202,7 +202,7 @@ class LocalJsonDestination(Destination):
         self._update_key = update_key
 
     def prepare(self, schema: Schema) -> None:
-        self._resource.create_table(self._table, schema, self._primary_key)
+        self._resource.prepare(self._table, schema, self._primary_key)
 
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
         missing = [k for k in self._primary_key if k not in schema.fields]

@@ -63,7 +63,7 @@ class SQLSource(Source):
             raise ValueError(
                 f"table {self._table!r} does not exist"
             ) from e
-        all_columns = self._resource.introspect_columns(self._table)
+        all_columns = self._resource.introspect_fields(self._table)
         if not all_columns:
             raise ValueError(f"table {self._table!r} has no columns")
         if self._update_key not in all_columns:

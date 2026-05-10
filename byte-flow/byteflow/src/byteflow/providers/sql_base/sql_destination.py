@@ -27,11 +27,11 @@ class SQLDestination(Destination):
     # ---- Destination contract ---------------------------------------------
 
     def prepare(self, schema: Schema) -> None:
-        if not self._resource.introspect_columns(self._table):
-            self._resource.create_table(self._table, schema, self._primary_key)
+        if not self._resource.introspect_fields(self._table):
+            self._resource.prepare(self._table, schema, self._primary_key)
 
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
-        target = self._resource.introspect_columns(self._table)
+        target = self._resource.introspect_fields(self._table)
         if not target:
             return SchemaValidationResult(
                 valid=False,
@@ -72,7 +72,7 @@ class SQLDestination(Destination):
         records = page.to_records()
         if not records:
             return
-        target = self._resource.introspect_columns(self._table)
+        target = self._resource.introspect_fields(self._table)
         columns = [c for c in records[0].keys() if c in target]
         if not columns:
             return

@@ -57,7 +57,7 @@ class SQLiteResource(SQLResource):
     def connect(self) -> Any:
         return sqlite3.connect(self._db_path)
 
-    def introspect_columns(self, table: str) -> Dict[str, FieldType]:
+    def introspect_fields(self, table: str) -> Dict[str, FieldType]:
         rows = self.execute(f"PRAGMA table_info({table})", [])
         columns: Dict[str, FieldType] = {}
         for _, name, raw_type, *_ in rows:
@@ -70,7 +70,7 @@ class SQLiteResource(SQLResource):
             columns[name] = field_type
         return columns
 
-    def create_table(
+    def prepare(
         self, table: str, schema: Schema, primary_key: List[str]
     ) -> None:
         col_defs = [
