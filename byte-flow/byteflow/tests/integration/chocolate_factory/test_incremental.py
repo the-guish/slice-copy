@@ -5,7 +5,7 @@ from typing import Any, Dict, List
 from byteflow.connectors.sql_base.sql_backend import SQLBackend
 from byteflow.connectors.sql_base.sql_destination import SQLDestination
 from byteflow.connectors.sql_base.sql_source import SQLSource
-from byteflow.connectors.sqlite.sqlite_backend import SQLiteBackend
+from byteflow.connectors.sqlite.sqlite import SQLiteBackend
 from byteflow.contracts.interfaces import StateStore
 from byteflow.contracts.types import FieldType, PipelineConfig, Schema
 from byteflow.engine.sync_engine import (

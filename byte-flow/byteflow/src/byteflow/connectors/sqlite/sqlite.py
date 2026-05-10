@@ -4,7 +4,15 @@ import sqlite3
 from typing import Any, Dict, List
 
 from byteflow.connectors.sql_base.sql_backend import SQLBackend
-from byteflow.contracts.types import FieldType, Schema
+from byteflow.connectors.sql_base.sql_destination import SQLDestination
+from byteflow.connectors.sql_base.sql_source import SQLSource
+from byteflow.contracts.interfaces import (
+    AuthManager,
+    ConnectorProvider,
+    Destination,
+    Source,
+)
+from byteflow.contracts.types import FieldType, PipelineConfig, Schema
 
 
 _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
@@ -90,4 +98,31 @@ class SQLiteBackend(SQLBackend):
         return (
             f"INSERT INTO {table} ({cols_csv}) VALUES ({placeholders}) "
             f"ON CONFLICT({pk_csv}) {on_conflict}"
+        )
+
+
+class SQLiteConnectorProvider(ConnectorProvider):
+
+    def new_source(
+        self, config: PipelineConfig, auth_manager: AuthManager
+    ) -> Source:
+        backend = SQLiteBackend(db_path=config.source["db_path"])
+        rs = config.replication_strategy
+        return SQLSource(
+            backend=backend,
+            resource=config.resource,
+            update_key=rs.update_key,
+            seek_key=rs.seek_key,
+        )
+
+    def new_destination(
+        self, config: PipelineConfig, auth_manager: AuthManager
+    ) -> Destination:
+        backend = SQLiteBackend(db_path=config.destination["db_path"])
+        rs = config.replication_strategy
+        return SQLDestination(
+            backend=backend,
+            resource=config.resource,
+            primary_key=list(rs.primary_key),
+            update_key=rs.update_key,
         )
