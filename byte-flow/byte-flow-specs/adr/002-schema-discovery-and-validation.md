@@ -44,14 +44,18 @@ source:
 
 Rules:
 
-- `include_fields` and `exclude_fields` **must not** appear together in the same pipeline definition. byte-flow rejects the definition if both are present.
+- `include_fields` and `exclude_fields` **must not** appear together in the same pipeline definition. The runner rejects the definition if both are present.
 - The pipeline definition does **not** declare data types or a full schema — only the optional field list.
 
-### Source responsibility: schema introspection
+### Source responsibility: schema introspection and field selection
 
-Every source must expose a `get_schema()` method. The source is responsible for introspecting the external data source (database catalog, API metadata, file headers, etc.) and returning the current schema.
+Every source must expose a `get_schema()` method. The source is responsible for:
 
-The source has **no authority to reject or alter** the schema. The external system has already changed; the source's role is strictly to **report** it.
+1. Introspecting the external data source (database catalog, API metadata, file headers, etc.).
+2. Applying the `include_fields` / `exclude_fields` selection it received at construction time, so that `get_schema()` returns the **effective** schema directly.
+3. Honouring the same selection in `get_page()` so that emitted records contain only the selected fields.
+
+The source has **no authority to reject or alter** the underlying schema reported by the external system — it strictly reports (and trims, per user configuration) what is there.
 
 ### Destination responsibility: schema validation and evolution
 
@@ -74,11 +78,10 @@ The destination owns all schema-related decisions:
 
 At the beginning of **every** run — incremental or backfill — byte-flow executes the following sequence before any data is moved:
 
-1. Call `source.get_schema()` to obtain the current source schema.
-2. Apply `include_fields` / `exclude_fields` from the pipeline definition to produce the effective schema.
-3. Call `destination.validate_schema(effective_schema)`.
-4. If the destination returns `valid=False`, byte-flow raises `byteflow.UnsupportedSchemaException` with the destination's message and **stops processing**. The user must intervene (update the destination, adjust the pipeline definition, or evolve the target schema) before retrying.
-5. If the destination returns `valid=True`, the run proceeds normally.
+1. Call `source.get_schema()` to obtain the effective source schema (already trimmed by the source per `include_fields` / `exclude_fields`).
+2. Call `destination.validate_schema(schema)`.
+3. If the destination returns `valid=False`, byte-flow raises `byteflow.UnsupportedSchemaException` with the destination's message and **stops processing**. The user must intervene (update the destination, adjust the pipeline definition, or evolve the target schema) before retrying.
+4. If the destination returns `valid=True`, the run proceeds normally.
 
 ## Consequences
 

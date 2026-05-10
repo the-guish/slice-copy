@@ -29,8 +29,6 @@ class PipelineConfig:
     primary_key: List[str]
     sync_from: datetime
     updated_timestamp_field: str = "updated_at"
-    include_fields: Optional[List[str]] = None
-    exclude_fields: Optional[List[str]] = None
     partition_strategy: Optional[PartitionStrategy] = None
 
 
@@ -59,19 +57,17 @@ class SyncEngine:
         self._destination = destination
         self._config = config
         self._now_fn = now_fn or datetime.utcnow
-        self._reject_invalid_field_selection()
 
     # ---- public API --------------------------------------------------------
 
     def validate_schema(self) -> Schema:
-        source_schema = self._source.get_schema()
-        effective = self._apply_field_selection(source_schema)
-        result: SchemaValidationResult = self._destination.validate_schema(effective)
+        schema = self._source.get_schema()
+        result: SchemaValidationResult = self._destination.validate_schema(schema)
         if not result.valid:
             raise UnsupportedSchemaException(
                 result.message or "destination rejected the source schema"
             )
-        return effective
+        return schema
 
     def run_incremental(
         self,
@@ -110,25 +106,6 @@ class SyncEngine:
         return self._run_partitioned_backfill(last_backfill_checkpoint, dry_run)
 
     # ---- internals ---------------------------------------------------------
-
-    def _reject_invalid_field_selection(self) -> None:
-        if self._config.include_fields and self._config.exclude_fields:
-            raise ValueError(
-                "include_fields and exclude_fields are mutually exclusive"
-            )
-
-    def _apply_field_selection(self, schema: Schema) -> Schema:
-        if self._config.include_fields:
-            allowed = set(self._config.include_fields)
-            return Schema(
-                fields={k: v for k, v in schema.fields.items() if k in allowed}
-            )
-        if self._config.exclude_fields:
-            blocked = set(self._config.exclude_fields)
-            return Schema(
-                fields={k: v for k, v in schema.fields.items() if k not in blocked}
-            )
-        return schema
 
     def _run_unpartitioned_backfill(
         self,
