@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from byteflow.core.providers.sql_base.sql_resource import SQLResource
 from byteflow.core.providers.sql_base.sql_destination import SQLDestination
@@ -46,7 +46,8 @@ _FIELDTYPE_TO_SQLITE: Dict[FieldType, str] = {
 
 class SQLiteResource(SQLResource):
 
-    def __init__(self, db_path: str) -> None:
+    def __init__(self, db_path: str, schema: Optional[str] = None) -> None:
+        super().__init__(schema=schema)
         self._db_path = db_path
 
     @property
@@ -57,7 +58,13 @@ class SQLiteResource(SQLResource):
         return sqlite3.connect(self._db_path)
 
     def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]:
-        rows = self.execute(f"PRAGMA table_info({resource_name})", [])
+        # SQLite PRAGMA uses "schema.table_info(table)" rather than
+        # "table_info(schema.table)" so it needs special handling.
+        if self._schema:
+            pragma = f"PRAGMA {self._schema}.table_info({resource_name})"
+        else:
+            pragma = f"PRAGMA table_info({resource_name})"
+        rows = self.execute(pragma, [])
         columns: Dict[str, FieldType] = {}
         for _, name, raw_type, *_ in rows:
             normalized = raw_type.upper().split("(", 1)[0].strip()
@@ -76,7 +83,7 @@ class SQLiteResource(SQLResource):
         pk_csv = ", ".join(primary_key)
         cols_sql = ", ".join(col_defs)
         sql = (
-            f"CREATE TABLE IF NOT EXISTS {resource_name} "
+            f"CREATE TABLE IF NOT EXISTS {self.qualify(resource_name)} "
             f"({cols_sql}, PRIMARY KEY ({pk_csv}))"
         )
         self.execute_write(sql, [])
@@ -94,7 +101,7 @@ class SQLiteResource(SQLResource):
         else:
             on_conflict = "DO NOTHING"
         return (
-            f"INSERT INTO {resource_name} ({cols_csv}) VALUES ({placeholders}) "
+            f"INSERT INTO {self.qualify(resource_name)} ({cols_csv}) VALUES ({placeholders}) "
             f"ON CONFLICT({pk_csv}) {on_conflict}"
         )
 
@@ -104,7 +111,10 @@ class SQLiteIntegrationProvider(IntegrationProvider):
     def new_source(
         self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Source:
-        resource = SQLiteResource(db_path=config.source["db_path"])
+        resource = SQLiteResource(
+            db_path=config.source["db_path"],
+            schema=config.source.get("schema"),
+        )
         rs = config.replication_strategy
         return SQLSource(
             resource=resource,
@@ -116,7 +126,10 @@ class SQLiteIntegrationProvider(IntegrationProvider):
     def new_destination(
         self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Destination:
-        resource = SQLiteResource(db_path=config.destination["db_path"])
+        resource = SQLiteResource(
+            db_path=config.destination["db_path"],
+            schema=config.destination.get("schema"),
+        )
         rs = config.replication_strategy
         return SQLDestination(
             resource=resource,
@@ -126,5 +139,8 @@ class SQLiteIntegrationProvider(IntegrationProvider):
         )
 
     def get_state_store(self, auth_manager: AuthManager | None) -> StateStore:
-        resource = SQLiteResource(db_path=auth_manager.db_path)
+        resource = SQLiteResource(
+            db_path=auth_manager.db_path,
+            schema=getattr(auth_manager, "schema", None),
+        )
         return StateStoreSQL(resource=resource)

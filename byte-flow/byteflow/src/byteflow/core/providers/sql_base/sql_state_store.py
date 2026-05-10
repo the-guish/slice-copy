@@ -31,7 +31,7 @@ class StateStoreSQL(StateStore):
         p = self._resource.param_marker
         rows = self._resource.execute(
             f"SELECT pipeline_id, mode, page_end, seek_key_value, updated_at "
-            f"FROM {_TABLE} WHERE pipeline_id = {p} AND mode = {p}",
+            f"FROM {self._resource.qualify(_TABLE)} WHERE pipeline_id = {p} AND mode = {p}",
             [pipeline_id, mode],
         )
         if not rows:

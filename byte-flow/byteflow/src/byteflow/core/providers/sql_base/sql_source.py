@@ -54,10 +54,11 @@ class SQLSource(Source):
     # ---- internals ---------------------------------------------------------
 
     def _resolve_columns(self) -> Dict[str, FieldType]:
+        qualified = self._resource.qualify(self._resource_name)
         try:
-            self._resource.execute(f"SELECT * FROM {self._resource_name} LIMIT 1", [])
+            self._resource.execute(f"SELECT * FROM {qualified} LIMIT 1", [])
         except Exception as e:
-            raise ValueError(f"resource {self._resource_name!r} does not exist") from e
+            raise ValueError(f"resource {qualified!r} does not exist") from e
         all_columns = self._resource.introspect_fields(self._resource_name)
         if not all_columns:
             raise ValueError(f"resource {self._resource_name!r} has no columns")

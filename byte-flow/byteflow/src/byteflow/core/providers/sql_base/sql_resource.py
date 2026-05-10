@@ -17,6 +17,15 @@ class SQLResource(Resource):
     DB-API 2.0 execute/executemany methods are concrete and shared.
     """
 
+    def __init__(self, schema: Optional[str] = None) -> None:
+        self._schema = schema
+
+    def qualify(self, resource_name: str) -> str:
+        """Return the schema-qualified table identifier for use in SQL."""
+        if self._schema:
+            return f"{self._schema}.{resource_name}"
+        return resource_name
+
     @property
     @abstractmethod
     def param_marker(self) -> str: ...
@@ -109,7 +118,7 @@ class SQLResource(Resource):
             where.append(f"{partition.field} < {p}")
             params.extend([partition.begin, partition.end])
         query = (
-            f"SELECT {col_list} FROM {resource_name} "
+            f"SELECT {col_list} FROM {self.qualify(resource_name)} "
             f"WHERE {' AND '.join(where)}"
         )
         rows = self.execute(query, params)
