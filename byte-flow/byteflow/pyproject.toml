@@ -17,6 +17,7 @@ dev = [
     "black>=24.0",
     "isort>=5.13",
     "autoflake>=2.3",
+    "import-linter>=2.0",
 ]
 
 [project.scripts]
@@ -30,3 +31,44 @@ packages = ["src/byteflow"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.importlinter]
+root_package = "byteflow"
+
+[[tool.importlinter.contracts]]
+name = "Top-level layered architecture"
+type = "layers"
+layers = [
+    "byteflow.cli",
+    "byteflow.execution",
+    "byteflow.engine | byteflow.registry | byteflow.providers",
+    "byteflow.contracts",
+]
+
+[[tool.importlinter.contracts]]
+name = "contracts internal layers"
+type = "layers"
+containers = ["byteflow.contracts"]
+layers = [
+    "page",
+    "interfaces",
+    "types | exceptions",
+]
+
+[[tool.importlinter.contracts]]
+name = "providers internal layers"
+type = "layers"
+containers = ["byteflow.providers"]
+layers = [
+    "sqlite",
+    "sql_base | file",
+]
+
+[[tool.importlinter.contracts]]
+name = "sql_base internal layers"
+type = "layers"
+containers = ["byteflow.providers.sql_base"]
+layers = [
+    "sql_source | sql_destination | sql_state_store",
+    "sql_backend",
+]
