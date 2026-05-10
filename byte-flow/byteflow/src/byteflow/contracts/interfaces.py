@@ -80,3 +80,19 @@ class StateStore(ABC):
     @abstractmethod
     def set_checkpoint(self, checkpoint: Checkpoint) -> None:
         ...
+
+
+class AuthManager(ABC):
+    pass
+
+
+class SQLAuthManager(AuthManager):
+    @abstractmethod
+    def get_connection(self) -> Any:
+        ...
+
+
+class HTTPAuthManager(AuthManager):
+    @abstractmethod
+    def get_auth_headers(self) -> dict[str, str]:
+        ...
