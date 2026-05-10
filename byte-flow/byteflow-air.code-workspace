@@ -1,0 +1,23 @@
+{
+  "folders": [
+    {
+      "path": "byteflow-air"
+    },
+    {
+      "path": "byte-flow-specs"
+    },
+    {
+      "path": "byteflow"
+    }
+  ],
+  "settings": {
+    "python.defaultInterpreterPath": "${workspaceFolder:byteflow-air}/.venv/bin/python",
+    "python.terminal.activateEnvironment": true,
+    "python.analysis.extraPaths": [
+      "${workspaceFolder:byteflow-air}/src"
+    ],
+    "terminal.integrated.env.osx": {
+      "PYTHONPATH": "${workspaceFolder:byteflow-air}/src"
+    }
+  }
+}
