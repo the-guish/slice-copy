@@ -42,6 +42,12 @@ class Source(ABC):
 
 class Destination(ABC):
     @abstractmethod
+    def prepare(self, schema: Schema) -> None:
+        # Bring the destination into a state where ``write_page`` can be
+        # called for the given schema (e.g. create the target table).
+        ...
+
+    @abstractmethod
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
         ...
 

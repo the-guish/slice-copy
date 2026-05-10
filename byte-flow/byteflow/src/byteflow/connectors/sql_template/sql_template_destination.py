@@ -53,11 +53,17 @@ class SQLDestination(Destination):
 
     # ---- Destination contract ---------------------------------------------
 
+    def prepare(self, schema: Schema) -> None:
+        if not self._introspect_columns():
+            self._create_table(schema)
+
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
         target = self._introspect_columns()
         if not target:
-            self._create_table(schema)
-            target = self._introspect_columns()
+            return SchemaValidationResult(
+                valid=False,
+                message=f"target table '{self._stream}' is missing or has no columns",
+            )
         missing_pk_target = [k for k in self._primary_key if k not in target]
         if missing_pk_target:
             return SchemaValidationResult(

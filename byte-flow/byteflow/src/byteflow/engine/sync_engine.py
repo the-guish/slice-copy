@@ -74,6 +74,8 @@ class SyncEngine:
         last_checkpoint: Optional[Checkpoint],
         dry_run: bool = False,
     ) -> Optional[Checkpoint]:
+        # TODO: only call prepare when there is no previous checkpoint records
+        self._destination.prepare(self._source.get_schema())
         self.validate_schema()
         page_begin = (
             last_checkpoint.page_end if last_checkpoint else self._config.sync_from
