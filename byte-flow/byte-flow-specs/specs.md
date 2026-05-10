@@ -52,7 +52,7 @@ destination:
 primary_key: (list of one or more field names that uniquely identify a record. Used by upsert destinations to detect existing rows. Required.)
 
 partition_strategy: (optional)
-   partition_field: (none, or a field available in the source stream)
+   seek_key: (none, or a field available in the source stream)
    partition_resolution:
       # date fields: time window size (e.g. hourly, daily, monthly)
       # integer fields: range size (e.g. 1000, 10000, 100000)
@@ -63,7 +63,7 @@ partition_strategy: (optional)
 
 byte-flow derives partition values at runtime — no connector method is needed. The orchestrator uses:
 
-1. The `partition_field` value (the field name in the source stream) and its data type from `source.get_schema()`.
+1. The `seek_key` value (the field name in the source stream) and its data type from `source.get_schema()`.
 2. The `partition_resolution` from the pipeline config.
 3. The checkpoint (or `sync_from` if no checkpoint exists) as the starting point.
 

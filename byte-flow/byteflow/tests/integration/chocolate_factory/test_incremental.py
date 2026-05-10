@@ -100,7 +100,7 @@ def incremental_then_backfill(
         sync_from=SYNC_FROM,
         updated_timestamp_field="updated_at",
         partition_strategy=PartitionStrategy(
-            partition_field="created_at",
+            seek_key="created_at",
             partition_resolution="daily",
         ),
     )
@@ -155,7 +155,7 @@ def test_chocolate_factory_incremental_then_backfill():
     source = SQLSource(
         backend=src_backend,
         stream="orders",
-        partition_field="created_at",
+        seek_key="created_at",
     )
     destination = SQLDestination(
         backend=wh_backend,

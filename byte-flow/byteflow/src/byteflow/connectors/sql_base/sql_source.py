@@ -16,7 +16,7 @@ class SQLSource(Source):
         backend: SQLBackend,
         stream: str,
         updated_timestamp_field: str = "updated_at",
-        partition_field: Optional[str] = None,
+        seek_key: Optional[str] = None,
         include_fields: Optional[List[str]] = None,
         exclude_fields: Optional[List[str]] = None,
     ) -> None:
@@ -27,7 +27,7 @@ class SQLSource(Source):
         self._backend = backend
         self._stream = stream
         self._updated_timestamp_field = updated_timestamp_field
-        self._partition_field = partition_field
+        self._seek_key = seek_key
         self._include_fields = include_fields
         self._exclude_fields = exclude_fields
 
@@ -65,9 +65,9 @@ class SQLSource(Source):
                 f"cursor field {self._updated_timestamp_field!r} "
                 f"does not exist in table {self._stream!r}"
             )
-        if self._partition_field is not None and self._partition_field not in all_columns:
+        if self._seek_key is not None and self._seek_key not in all_columns:
             raise ValueError(
-                f"partition key {self._partition_field!r} "
+                f"partition key {self._seek_key!r} "
                 f"does not exist in table {self._stream!r}"
             )
         if self._include_fields:
@@ -99,8 +99,8 @@ class SQLSource(Source):
         ]
         params: List[Any] = [page_begin, page_end]
         if partition is not None:
-            where.append(f"{self._partition_field} >= {p}")
-            where.append(f"{self._partition_field} < {p}")
+            where.append(f"{self._seek_key} >= {p}")
+            where.append(f"{self._seek_key} < {p}")
             params.extend([partition.begin, partition.end])
         query = (
             f"SELECT {col_list} FROM {self._stream} "

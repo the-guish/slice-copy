@@ -13,5 +13,5 @@ primary_key:
   - order_id
 
 partition_strategy:
-  partition_field: created_at
+  seek_key: created_at
   partition_resolution: daily

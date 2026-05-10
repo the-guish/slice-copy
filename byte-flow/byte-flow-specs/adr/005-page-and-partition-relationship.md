@@ -5,7 +5,7 @@
 
 ## Context
 
-The relationship between pages, partitions, and backfill execution needs to be documented explicitly. The `partition_field` configuration fundamentally changes how backfill operates — both in how many runs are needed and how much data each page contains.
+The relationship between pages, partitions, and backfill execution needs to be documented explicitly. The `seek_key` configuration fundamentally changes how backfill operates — both in how many runs are needed and how much data each page contains.
 
 ## Decision
 
@@ -17,7 +17,7 @@ There is no `page_size` parameter. The volume of data in a page is determined en
 
 ### Partitioned backfill: many runs, scoped pages
 
-When a `partition_field` is configured, backfill iterates through partitions one at a time. Each backfill invocation:
+When a `seek_key` is configured, backfill iterates through partitions one at a time. Each backfill invocation:
 
 1. Computes the next partition range from the last backfill checkpoint (or `sync_from`) using `partition_resolution`.
 2. Calls `source.get_page()` with that partition range — the source responds with a page constrained to the requested partition range.
@@ -30,14 +30,14 @@ The `partition_resolution` acts as the implicit size control: a `"daily"` resolu
 
 ### Unpartitioned backfill: single run, full page
 
-When no `partition_field` is configured, backfill pulls all data from `sync_from` to the projected end in a single `get_page()` call. The resulting page contains the entire backfill range. One run completes the backfill.
+When no `seek_key` is configured, backfill pulls all data from `sync_from` to the projected end in a single `get_page()` call. The resulting page contains the entire backfill range. One run completes the backfill.
 
 ### Summary
 
 | Configuration | Backfill runs | Page scope |
 |---|---|---|
-| `partition_field` set | Multiple — one per partition | Records within one partition range |
-| No `partition_field` | Single | All records from `sync_from` to projected end |
+| `seek_key` set | Multiple — one per partition | Records within one partition range |
+| No `seek_key` | Single | All records from `sync_from` to projected end |
 
 ## Consequences
 

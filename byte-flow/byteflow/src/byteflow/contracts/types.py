@@ -43,5 +43,5 @@ class Checkpoint:
     pipeline_id: str
     mode: str
     page_end: datetime
-    partition_key_value: str | None = None
+    seek_key_value: str | None = None
     updated_at: datetime | None = None

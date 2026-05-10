@@ -86,7 +86,7 @@ class Runner:
         kwargs.pop("sync_from", None)
         if "partition_strategy" in config:
             kwargs.setdefault(
-                "partition_field", config["partition_strategy"]["partition_field"]
+                "seek_key", config["partition_strategy"]["seek_key"]
             )
         backend = self._build_backend(connector, kwargs)
         return SQLSource(backend=backend, **kwargs)
@@ -124,7 +124,7 @@ class Runner:
         if "partition_strategy" in config:
             ps = config["partition_strategy"]
             partition_strategy = PartitionStrategy(
-                partition_field=ps["partition_field"],
+                seek_key=ps["seek_key"],
                 partition_resolution=str(ps["partition_resolution"]),
             )
         return PipelineConfig(
