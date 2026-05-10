@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import sqlite3
+from typing import Any, Dict, List
+
+from byteflow.connectors.sql_template.sql_template_destination import SQLDestination
+from byteflow.contracts.types import FieldType
+
+
+_SQLITE_TYPE_MAP: Dict[str, FieldType] = {
+    "INTEGER": FieldType.INT,
+    "INT": FieldType.INT,
+    "BIGINT": FieldType.INT,
+    "SMALLINT": FieldType.INT,
+    "TINYINT": FieldType.INT,
+    "REAL": FieldType.FLOAT,
+    "DOUBLE": FieldType.FLOAT,
+    "FLOAT": FieldType.FLOAT,
+    "NUMERIC": FieldType.FLOAT,
+    "DECIMAL": FieldType.FLOAT,
+    "TEXT": FieldType.STR,
+    "VARCHAR": FieldType.STR,
+    "CHAR": FieldType.STR,
+    "DATETIME": FieldType.STR,
+    "DATE": FieldType.STR,
+    "TIMESTAMP": FieldType.STR,
+}
+
+
+class SQLiteDestination(SQLDestination):
+    def __init__(
+        self,
+        db_path: str,
+        stream: str,
+        primary_key: List[str],
+    ) -> None:
+        super().__init__(stream=stream, primary_key=primary_key)
+        self._db_path = db_path
+
+    def _connect(self) -> Any:
+        return sqlite3.connect(self._db_path)
+
+    def _introspect_columns(self) -> Dict[str, FieldType]:
+        rows = self._execute(f"PRAGMA table_info({self._stream})", [])
+        columns: Dict[str, FieldType] = {}
+        for _, name, raw_type, *_ in rows:
+            normalized = raw_type.upper().split("(", 1)[0].strip()
+            field_type = _SQLITE_TYPE_MAP.get(normalized)
+            if field_type is None:
+                raise ValueError(
+                    f"unsupported SQLite column type {raw_type!r} for column {name!r}"
+                )
+            columns[name] = field_type
+        return columns
+
+    def _build_upsert_sql(self, columns: List[str]) -> str:
+        cols_csv = ", ".join(columns)
+        placeholders = ", ".join(self._PARAM for _ in columns)
+        pk_csv = ", ".join(self._primary_key)
+        non_pk = [c for c in columns if c not in self._primary_key]
+        if non_pk:
+            updates = ", ".join(f"{c} = excluded.{c}" for c in non_pk)
+            on_conflict = f"DO UPDATE SET {updates}"
+        else:
+            on_conflict = "DO NOTHING"
+        return (
+            f"INSERT INTO {self._stream} ({cols_csv}) VALUES ({placeholders}) "
+            f"ON CONFLICT({pk_csv}) {on_conflict}"
+        )
