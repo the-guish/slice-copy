@@ -23,9 +23,27 @@ def setup_engine(
     load_providers()
     config = _load_config(Path(config_dir), pipeline)
     pipeline_config = _build_pipeline_config(pipeline, config)
-    source_provider = registry.get_provider(config["source"]["connector"])
+    return _setup_from_config(
+        pipeline_config,
+        state_store_provider_key,
+        source_auth_manager,
+        destination_auth_manager,
+        state_store_auth_manager,
+    )
+
+
+def _setup_from_config(
+    pipeline_config: PipelineConfig,
+    state_store_provider_key: str,
+    source_auth_manager: Optional[AuthManager] = None,
+    destination_auth_manager: Optional[AuthManager] = None,
+    state_store_auth_manager: Optional[AuthManager] = None,
+) -> ReplicationEngine:
+    source_provider = registry.get_provider(
+        pipeline_config.source["connector"]
+    )
     destination_provider = registry.get_provider(
-        config["destination"]["connector"]
+        pipeline_config.destination["connector"]
     )
     state_store_provider = registry.get_provider(state_store_provider_key)
     source = source_provider.new_source(pipeline_config, source_auth_manager)
