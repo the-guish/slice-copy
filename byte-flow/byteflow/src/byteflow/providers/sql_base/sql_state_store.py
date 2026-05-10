@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from byteflow.connectors.sql_base.sql_backend import SQLBackend
+from byteflow.providers.sql_base.sql_backend import SQLBackend
 from byteflow.contracts.interfaces import StateStore
 from byteflow.contracts.types import Checkpoint, FieldType, Schema
 

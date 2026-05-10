@@ -3,8 +3,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List
 
-import byteflow.connectors.sqlite  # noqa: F401  (registers the sqlite provider)
-from byteflow.connectors.sql_base.sql_destination import SQLDestination
+import byteflow.providers.sqlite  # noqa: F401  (registers the sqlite provider)
+from byteflow.providers.sql_base.sql_destination import SQLDestination
 from byteflow.contracts.types import FieldType, Schema
 from byteflow.execution.execution import setup_engine
 

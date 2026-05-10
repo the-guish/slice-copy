@@ -12,7 +12,7 @@ from byteflow.engine.sync_engine import (
     ReplicationStrategy,
     ReplicationEngine,
 )
-from byteflow.registry import registry
+from byteflow.registry.registry import registry
 
 
 def setup_engine(

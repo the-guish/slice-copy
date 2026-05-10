@@ -13,7 +13,7 @@ from byteflow.contracts.types import (
     Schema,
     SchemaValidationResult,
 )
-from byteflow.exceptions import UnsupportedSchemaException
+from byteflow.contracts.exceptions import UnsupportedSchemaException
 
 
 _DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}

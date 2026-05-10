@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, List, Optional
 
-from byteflow.connectors.sql_base.sql_backend import SQLBackend
+from byteflow.providers.sql_base.sql_backend import SQLBackend
 from byteflow.contracts.interfaces import Destination, Page
 from byteflow.contracts.types import PartitionRange, Schema, SchemaValidationResult
 from byteflow.contracts.page import RecordsPage

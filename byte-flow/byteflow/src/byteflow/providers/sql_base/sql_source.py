@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
-from byteflow.connectors.sql_base.sql_backend import SQLBackend
+from byteflow.providers.sql_base.sql_backend import SQLBackend
 from byteflow.contracts.interfaces import Page, Source
 from byteflow.contracts.types import FieldType, PartitionRange, Schema
 from byteflow.contracts.page import RecordsPage

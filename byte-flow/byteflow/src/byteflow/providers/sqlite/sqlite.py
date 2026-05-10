@@ -3,9 +3,9 @@ from __future__ import annotations
 import sqlite3
 from typing import Any, Dict, List
 
-from byteflow.connectors.sql_base.sql_backend import SQLBackend
-from byteflow.connectors.sql_base.sql_destination import SQLDestination
-from byteflow.connectors.sql_base.sql_source import SQLSource
+from byteflow.providers.sql_base.sql_backend import SQLBackend
+from byteflow.providers.sql_base.sql_destination import SQLDestination
+from byteflow.providers.sql_base.sql_source import SQLSource
 from byteflow.contracts.interfaces import (
     AuthManager,
     Destination,
@@ -14,7 +14,7 @@ from byteflow.contracts.interfaces import (
     StateStore,
 )
 from byteflow.contracts.types import FieldType, PipelineConfig, Schema
-from byteflow.connectors.sql_base.sql_state_store import StateStoreSQL
+from byteflow.providers.sql_base.sql_state_store import StateStoreSQL
 
 
 _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
