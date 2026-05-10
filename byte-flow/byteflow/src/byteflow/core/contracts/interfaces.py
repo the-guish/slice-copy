@@ -32,15 +32,15 @@ class Resource(ABC):
     """
 
     @abstractmethod
-    def introspect_fields(self, table: str) -> Dict[str, FieldType]: ...
+    def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]: ...
 
     @abstractmethod
-    def prepare(self, table: str, schema: Schema, primary_key: List[str]) -> None: ...
+    def prepare(self, resource_name: str, schema: Schema, primary_key: List[str]) -> None: ...
 
     @abstractmethod
     def upsert(
         self,
-        table: str,
+        resource_name: str,
         records: List[Dict[str, Any]],
         primary_key: List[str],
     ) -> None: ...
@@ -48,7 +48,7 @@ class Resource(ABC):
     @abstractmethod
     def read(
         self,
-        table: str,
+        resource_name: str,
         page_begin: datetime,
         page_end: datetime,
         partition: PartitionRange | None,

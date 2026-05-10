@@ -25,14 +25,14 @@ class SQLResource(Resource):
     def connect(self) -> Any: ...
 
     @abstractmethod
-    def introspect_fields(self, table: str) -> Dict[str, FieldType]: ...
+    def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]: ...
 
     @abstractmethod
-    def prepare(self, table: str, schema: Schema, primary_key: List[str]) -> None: ...
+    def prepare(self, resource_name: str, schema: Schema, primary_key: List[str]) -> None: ...
 
     @abstractmethod
     def build_upsert_sql(
-        self, table: str, columns: List[str], primary_key: List[str]
+        self, resource_name: str, columns: List[str], primary_key: List[str]
     ) -> str: ...
 
     # ---- concrete DB-API 2.0 helpers --------------------------------------
@@ -75,26 +75,26 @@ class SQLResource(Resource):
 
     def upsert(
         self,
-        table: str,
+        resource_name: str,
         records: List[Dict[str, Any]],
         primary_key: List[str],
     ) -> None:
         if not records:
             return
         columns = list(records[0].keys())
-        sql = self.build_upsert_sql(table, columns, primary_key)
+        sql = self.build_upsert_sql(resource_name, columns, primary_key)
         rows = [tuple(record[c] for c in columns) for record in records]
         self.executemany(sql, rows)
 
     def read(
         self,
-        table: str,
+        resource_name: str,
         page_begin: datetime,
         page_end: datetime,
         partition: Optional[PartitionRange],
         update_key: str,
     ) -> Page:
-        columns = list(self.introspect_fields(table).keys())
+        columns = list(self.introspect_fields(resource_name).keys())
         if not columns:
             return RecordsPage([])
         p = self.param_marker
@@ -108,6 +108,9 @@ class SQLResource(Resource):
             where.append(f"{partition.field} >= {p}")
             where.append(f"{partition.field} < {p}")
             params.extend([partition.begin, partition.end])
-        query = f"SELECT {col_list} FROM {table} " f"WHERE {' AND '.join(where)}"
+        query = (
+            f"SELECT {col_list} FROM {resource_name} "
+            f"WHERE {' AND '.join(where)}"
+        )
         rows = self.execute(query, params)
         return RecordsPage([dict(zip(columns, row)) for row in rows])

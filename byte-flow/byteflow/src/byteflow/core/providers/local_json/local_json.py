@@ -95,46 +95,46 @@ class LocalJsonResource(Resource):
     def __init__(self, data_dir: Path) -> None:
         self._data_dir = Path(data_dir)
 
-    def introspect_fields(self, table: str) -> Dict[str, FieldType]:
-        records = _read_records(self._table_dir(table))
+    def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]:
+        records = _read_records(self._resource_dir(resource_name))
         if not records:
             return {}
         sample = records[0]
         return {k: _infer_field_type(v) for k, v in sample.items()}
 
-    def prepare(self, table: str, schema: Schema, primary_key: List[str]) -> None:
-        self._table_dir(table).mkdir(parents=True, exist_ok=True)
+    def prepare(self, resource_name: str, schema: Schema, primary_key: List[str]) -> None:
+        self._resource_dir(resource_name).mkdir(parents=True, exist_ok=True)
 
     def upsert(
         self,
-        table: str,
+        resource_name: str,
         records: List[Dict[str, Any]],
         primary_key: List[str],
     ) -> None:
         if not records:
             return
-        table_dir = self._table_dir(table)
-        table_dir.mkdir(parents=True, exist_ok=True)
+        resource_dir = self._resource_dir(resource_name)
+        resource_dir.mkdir(parents=True, exist_ok=True)
         for record in records:
-            path = table_dir / _record_filename(record, primary_key)
+            path = resource_dir / _record_filename(record, primary_key)
             with path.open("w", encoding="utf-8") as fh:
                 json.dump(record, fh, default=str)
 
     def read(
         self,
-        table: str,
+        resource_name: str,
         page_begin: datetime,
         page_end: datetime,
         partition: Optional[PartitionRange],
         update_key: str,
     ) -> Page:
-        records = _read_records(self._table_dir(table))
+        records = _read_records(self._resource_dir(resource_name))
         return RecordsPage(
             _filter_records(records, update_key, page_begin, page_end, partition)
         )
 
-    def _table_dir(self, table: str) -> Path:
-        return self._data_dir / table
+    def _resource_dir(self, resource_name: str) -> Path:
+        return self._data_dir / resource_name
 
 
 class LocalJsonSource(Source):
@@ -142,28 +142,28 @@ class LocalJsonSource(Source):
     def __init__(
         self,
         resource: LocalJsonResource,
-        table: str,
+        resource_name: str,
         update_key: str = "updated_at",
         seek_key: Optional[str] = None,
     ) -> None:
         self._resource = resource
-        self._table = table
+        self._resource_name = resource_name
         self._update_key = update_key
         self._seek_key = seek_key
 
     def get_schema(self) -> Schema:
-        columns = self._resource.introspect_fields(self._table)
+        columns = self._resource.introspect_fields(self._resource_name)
         if not columns:
-            raise ValueError(f"resource {self._table!r} has no records")
+            raise ValueError(f"resource {self._resource_name!r} has no records")
         if self._update_key not in columns:
             raise ValueError(
                 f"cursor field {self._update_key!r} not present in "
-                f"resource {self._table!r}"
+                f"resource {self._resource_name!r}"
             )
         if self._seek_key is not None and self._seek_key not in columns:
             raise ValueError(
                 f"partition key {self._seek_key!r} not present in "
-                f"resource {self._table!r}"
+                f"resource {self._resource_name!r}"
             )
         return Schema(fields=columns)
 
@@ -174,7 +174,7 @@ class LocalJsonSource(Source):
         partition: Optional[PartitionRange],
     ) -> Page:
         return self._resource.read(
-            self._table, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, partition, self._update_key
         )
 
 
@@ -183,19 +183,19 @@ class LocalJsonDestination(Destination):
     def __init__(
         self,
         resource: LocalJsonResource,
-        table: str,
+        resource_name: str,
         primary_key: List[str],
         update_key: str = "updated_at",
     ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
         self._resource = resource
-        self._table = table
+        self._resource_name = resource_name
         self._primary_key = primary_key
         self._update_key = update_key
 
     def prepare(self, schema: Schema) -> None:
-        self._resource.prepare(self._table, schema, self._primary_key)
+        self._resource.prepare(self._resource_name, schema, self._primary_key)
 
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
         missing = [k for k in self._primary_key if k not in schema.fields]
@@ -215,14 +215,14 @@ class LocalJsonDestination(Destination):
         partition: Optional[PartitionRange],
     ) -> Page:
         return self._resource.read(
-            self._table, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, partition, self._update_key
         )
 
     def write_page(self, page: Page, partition: Optional[PartitionRange]) -> None:
         records = page.to_records()
         if not records:
             return
-        self._resource.upsert(self._table, records, self._primary_key)
+        self._resource.upsert(self._resource_name, records, self._primary_key)
 
 
 class LocalJsonStateStore(StateStore):
@@ -275,7 +275,7 @@ class LocalJsonIntegrationProvider(IntegrationProvider):
         resource = LocalJsonResource(data_dir=Path(config.source["data_dir"]))
         return LocalJsonSource(
             resource=resource,
-            table=config.resource,
+            resource_name=config.resource,
             update_key=rs.update_key,
             seek_key=rs.seek_key,
         )
@@ -287,7 +287,7 @@ class LocalJsonIntegrationProvider(IntegrationProvider):
         resource = LocalJsonResource(data_dir=Path(config.destination["data_dir"]))
         return LocalJsonDestination(
             resource=resource,
-            table=config.resource,
+            resource_name=config.resource,
             primary_key=list(rs.primary_key),
             update_key=rs.update_key,
         )

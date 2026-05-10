@@ -56,8 +56,8 @@ class SQLiteResource(SQLResource):
     def connect(self) -> Any:
         return sqlite3.connect(self._db_path)
 
-    def introspect_fields(self, table: str) -> Dict[str, FieldType]:
-        rows = self.execute(f"PRAGMA table_info({table})", [])
+    def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]:
+        rows = self.execute(f"PRAGMA table_info({resource_name})", [])
         columns: Dict[str, FieldType] = {}
         for _, name, raw_type, *_ in rows:
             normalized = raw_type.upper().split("(", 1)[0].strip()
@@ -69,20 +69,20 @@ class SQLiteResource(SQLResource):
             columns[name] = field_type
         return columns
 
-    def prepare(self, table: str, schema: Schema, primary_key: List[str]) -> None:
+    def prepare(self, resource_name: str, schema: Schema, primary_key: List[str]) -> None:
         col_defs = [
             f"{name} {_FIELDTYPE_TO_SQLITE[ft]}" for name, ft in schema.fields.items()
         ]
         pk_csv = ", ".join(primary_key)
         cols_sql = ", ".join(col_defs)
         sql = (
-            f"CREATE TABLE IF NOT EXISTS {table} "
+            f"CREATE TABLE IF NOT EXISTS {resource_name} "
             f"({cols_sql}, PRIMARY KEY ({pk_csv}))"
         )
         self.execute_write(sql, [])
 
     def build_upsert_sql(
-        self, table: str, columns: List[str], primary_key: List[str]
+        self, resource_name: str, columns: List[str], primary_key: List[str]
     ) -> str:
         cols_csv = ", ".join(columns)
         placeholders = ", ".join(self.param_marker for _ in columns)
@@ -94,7 +94,7 @@ class SQLiteResource(SQLResource):
         else:
             on_conflict = "DO NOTHING"
         return (
-            f"INSERT INTO {table} ({cols_csv}) VALUES ({placeholders}) "
+            f"INSERT INTO {resource_name} ({cols_csv}) VALUES ({placeholders}) "
             f"ON CONFLICT({pk_csv}) {on_conflict}"
         )
 
@@ -108,7 +108,7 @@ class SQLiteIntegrationProvider(IntegrationProvider):
         rs = config.replication_strategy
         return SQLSource(
             resource=resource,
-            table=config.resource,
+            resource_name=config.resource,
             update_key=rs.update_key,
             seek_key=rs.seek_key,
         )
@@ -120,7 +120,7 @@ class SQLiteIntegrationProvider(IntegrationProvider):
         rs = config.replication_strategy
         return SQLDestination(
             resource=resource,
-            table=config.resource,
+            resource_name=config.resource,
             primary_key=list(rs.primary_key),
             update_key=rs.update_key,
         )

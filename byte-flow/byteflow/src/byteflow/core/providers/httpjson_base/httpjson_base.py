@@ -88,24 +88,24 @@ class HttpJsonResource(Resource):
         self._base_url = base_url.rstrip("/")
         self._auth_headers = auth_headers
 
-    def introspect_fields(self, table: str) -> Dict[str, FieldType]:
-        records = self._fetch_all(table)
+    def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]:
+        records = self._fetch_all(resource_name)
         if not records:
             return {}
         return {k: _infer_field_type(v) for k, v in records[0].items()}
 
-    def prepare(self, table: str, schema: Schema, primary_key: List[str]) -> None:
+    def prepare(self, resource_name: str, schema: Schema, primary_key: List[str]) -> None:
         pass
 
     def upsert(
         self,
-        table: str,
+        resource_name: str,
         records: List[Dict[str, Any]],
         primary_key: List[str],
     ) -> None:
         for record in records:
             pk_val = "__".join(str(record[k]) for k in primary_key)
-            url = f"{self._base_url}/{table}/{pk_val}"
+            url = f"{self._base_url}/{resource_name}/{pk_val}"
             data = json.dumps(record, default=str).encode()
             req = urllib.request.Request(
                 url,
@@ -118,19 +118,19 @@ class HttpJsonResource(Resource):
 
     def read(
         self,
-        table: str,
+        resource_name: str,
         page_begin: datetime,
         page_end: datetime,
         partition: Optional[PartitionRange],
         update_key: str,
     ) -> Page:
-        records = self._fetch_all(table)
+        records = self._fetch_all(resource_name)
         return RecordsPage(
             _filter_records(records, update_key, page_begin, page_end, partition)
         )
 
-    def _fetch_all(self, table: str) -> List[Dict[str, Any]]:
-        url = f"{self._base_url}/{table}"
+    def _fetch_all(self, resource_name: str) -> List[Dict[str, Any]]:
+        url = f"{self._base_url}/{resource_name}"
         req = urllib.request.Request(url, headers=self._auth_headers, method="GET")
         try:
             with urllib.request.urlopen(req) as resp:
@@ -146,20 +146,20 @@ class HttpJsonSource(Source):
     def __init__(
         self,
         resource: HttpJsonResource,
-        table: str,
+        resource_name: str,
         update_key: str = "updated_at",
         seek_key: Optional[str] = None,
     ) -> None:
         self._resource = resource
-        self._table = table
+        self._resource_name = resource_name
         self._update_key = update_key
         self._seek_key = seek_key
 
     def get_schema(self) -> Schema:
-        fields = self._resource.introspect_fields(self._table)
+        fields = self._resource.introspect_fields(self._resource_name)
         if not fields:
             raise ValueError(
-                f"resource {self._table!r} has no records to introspect schema from"
+                f"resource {self._resource_name!r} has no records to introspect schema from"
             )
         return Schema(fields=fields)
 
@@ -170,7 +170,7 @@ class HttpJsonSource(Source):
         partition: Optional[PartitionRange],
     ) -> Page:
         return self._resource.read(
-            self._table, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, partition, self._update_key
         )
 
 
@@ -179,19 +179,19 @@ class HttpJsonDestination(Destination):
     def __init__(
         self,
         resource: HttpJsonResource,
-        table: str,
+        resource_name: str,
         primary_key: List[str],
         update_key: str = "updated_at",
     ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
         self._resource = resource
-        self._table = table
+        self._resource_name = resource_name
         self._primary_key = primary_key
         self._update_key = update_key
 
     def prepare(self, schema: Schema) -> None:
-        self._resource.prepare(self._table, schema, self._primary_key)
+        self._resource.prepare(self._resource_name, schema, self._primary_key)
 
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
         missing = [k for k in self._primary_key if k not in schema.fields]
@@ -209,14 +209,14 @@ class HttpJsonDestination(Destination):
         partition: Optional[PartitionRange],
     ) -> Page:
         return self._resource.read(
-            self._table, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, partition, self._update_key
         )
 
     def write_page(self, page: Page, partition: Optional[PartitionRange]) -> None:
         records = page.to_records()
         if not records:
             return
-        self._resource.upsert(self._table, records, self._primary_key)
+        self._resource.upsert(self._resource_name, records, self._primary_key)
 
 
 class HttpJsonStateStore(StateStore):
@@ -244,7 +244,7 @@ class HttpJsonIntegrationProvider(IntegrationProvider):
         rs = config.replication_strategy
         return HttpJsonSource(
             resource=resource,
-            table=config.resource,
+            resource_name=config.resource,
             update_key=rs.update_key,
             seek_key=rs.seek_key,
         )
@@ -260,7 +260,7 @@ class HttpJsonIntegrationProvider(IntegrationProvider):
         rs = config.replication_strategy
         return HttpJsonDestination(
             resource=resource,
-            table=config.resource,
+            resource_name=config.resource,
             primary_key=list(rs.primary_key),
             update_key=rs.update_key,
         )

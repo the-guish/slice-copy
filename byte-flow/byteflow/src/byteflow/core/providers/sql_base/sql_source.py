@@ -14,7 +14,7 @@ class SQLSource(Source):
     def __init__(
         self,
         resource: SQLResource,
-        table: str,
+        resource_name: str,
         update_key: str = "updated_at",
         seek_key: Optional[str] = None,
         include_fields: Optional[List[str]] = None,
@@ -23,7 +23,7 @@ class SQLSource(Source):
         if include_fields and exclude_fields:
             raise ValueError("include_fields and exclude_fields are mutually exclusive")
         self._resource = resource
-        self._table = table
+        self._resource_name = resource_name
         self._update_key = update_key
         self._seek_key = seek_key
         self._include_fields = include_fields
@@ -41,7 +41,7 @@ class SQLSource(Source):
         partition: Optional[PartitionRange],
     ) -> Page:
         page = self._resource.read(
-            self._table, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, partition, self._update_key
         )
         if not (self._include_fields or self._exclude_fields):
             return page
@@ -55,28 +55,28 @@ class SQLSource(Source):
 
     def _resolve_columns(self) -> Dict[str, FieldType]:
         try:
-            self._resource.execute(f"SELECT * FROM {self._table} LIMIT 1", [])
+            self._resource.execute(f"SELECT * FROM {self._resource_name} LIMIT 1", [])
         except Exception as e:
-            raise ValueError(f"table {self._table!r} does not exist") from e
-        all_columns = self._resource.introspect_fields(self._table)
+            raise ValueError(f"resource {self._resource_name!r} does not exist") from e
+        all_columns = self._resource.introspect_fields(self._resource_name)
         if not all_columns:
-            raise ValueError(f"table {self._table!r} has no columns")
+            raise ValueError(f"resource {self._resource_name!r} has no columns")
         if self._update_key not in all_columns:
             raise ValueError(
                 f"cursor field {self._update_key!r} "
-                f"does not exist in table {self._table!r}"
+                f"does not exist in resource {self._resource_name!r}"
             )
         if self._seek_key is not None and self._seek_key not in all_columns:
             raise ValueError(
                 f"partition key {self._seek_key!r} "
-                f"does not exist in table {self._table!r}"
+                f"does not exist in resource {self._resource_name!r}"
             )
         if self._include_fields:
             missing = [f for f in self._include_fields if f not in all_columns]
             if missing:
                 raise ValueError(
                     f"include_fields {missing!r} "
-                    f"do not exist in table {self._table!r}"
+                    f"do not exist in resource {self._resource_name!r}"
                 )
             allowed = set(self._include_fields)
             return {k: v for k, v in all_columns.items() if k in allowed}

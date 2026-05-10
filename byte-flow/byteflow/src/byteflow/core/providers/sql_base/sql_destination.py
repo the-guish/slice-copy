@@ -13,29 +13,29 @@ class SQLDestination(Destination):
     def __init__(
         self,
         resource: SQLResource,
-        table: str,
+        resource_name: str,
         primary_key: List[str],
         update_key: str = "updated_at",
     ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
         self._resource = resource
-        self._table = table
+        self._resource_name = resource_name
         self._primary_key = primary_key
         self._update_key = update_key
 
     # ---- Destination contract ---------------------------------------------
 
     def prepare(self, schema: Schema) -> None:
-        if not self._resource.introspect_fields(self._table):
-            self._resource.prepare(self._table, schema, self._primary_key)
+        if not self._resource.introspect_fields(self._resource_name):
+            self._resource.prepare(self._resource_name, schema, self._primary_key)
 
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
-        target = self._resource.introspect_fields(self._table)
+        target = self._resource.introspect_fields(self._resource_name)
         if not target:
             return SchemaValidationResult(
                 valid=False,
-                message=f"target table '{self._table}' is missing or has no columns",
+                message=f"target resource '{self._resource_name}' is missing or has no columns",
             )
         missing_pk_target = [k for k in self._primary_key if k not in target]
         if missing_pk_target:
@@ -43,7 +43,7 @@ class SQLDestination(Destination):
                 valid=False,
                 message=(
                     f"primary key columns {missing_pk_target} not present in "
-                    f"target table '{self._table}'"
+                    f"target resource '{self._resource_name}'"
                 ),
             )
         missing_pk_source = [k for k in self._primary_key if k not in schema.fields]
@@ -65,16 +65,16 @@ class SQLDestination(Destination):
         partition: Optional[PartitionRange],
     ) -> Page:
         return self._resource.read(
-            self._table, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, partition, self._update_key
         )
 
     def write_page(self, page: Page, partition: Optional[PartitionRange]) -> None:
         records = page.to_records()
         if not records:
             return
-        target = self._resource.introspect_fields(self._table)
+        target = self._resource.introspect_fields(self._resource_name)
         columns = [c for c in records[0].keys() if c in target]
         if not columns:
             return
         projected = [{c: r.get(c) for c in columns} for r in records]
-        self._resource.upsert(self._table, projected, self._primary_key)
+        self._resource.upsert(self._resource_name, projected, self._primary_key)
