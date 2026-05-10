@@ -14,29 +14,29 @@ class SQLDestination(Destination):
     def __init__(
         self,
         backend: SQLBackend,
-        stream: str,
+        resource: str,
         primary_key: List[str],
         update_key: str = "updated_at",
     ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
         self._backend = backend
-        self._stream = stream
+        self._resource = resource
         self._primary_key = primary_key
         self._update_key = update_key
 
     # ---- Destination contract ---------------------------------------------
 
     def prepare(self, schema: Schema) -> None:
-        if not self._backend.introspect_columns(self._stream):
-            self._backend.create_table(self._stream, schema, self._primary_key)
+        if not self._backend.introspect_columns(self._resource):
+            self._backend.create_table(self._resource, schema, self._primary_key)
 
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
-        target = self._backend.introspect_columns(self._stream)
+        target = self._backend.introspect_columns(self._resource)
         if not target:
             return SchemaValidationResult(
                 valid=False,
-                message=f"target table '{self._stream}' is missing or has no columns",
+                message=f"target table '{self._resource}' is missing or has no columns",
             )
         missing_pk_target = [k for k in self._primary_key if k not in target]
         if missing_pk_target:
@@ -44,7 +44,7 @@ class SQLDestination(Destination):
                 valid=False,
                 message=(
                     f"primary key columns {missing_pk_target} not present in "
-                    f"target table '{self._stream}'"
+                    f"target table '{self._resource}'"
                 ),
             )
         missing_pk_source = [k for k in self._primary_key if k not in schema.fields]
@@ -65,7 +65,7 @@ class SQLDestination(Destination):
         page_end: datetime,
         partition: Optional[PartitionRange],
     ) -> Page:
-        columns = list(self._backend.introspect_columns(self._stream).keys())
+        columns = list(self._backend.introspect_columns(self._resource).keys())
         if not columns:
             return RecordsPage([])
         p = self._backend.param_marker
@@ -80,7 +80,7 @@ class SQLDestination(Destination):
             where.append(f"{partition.field} < {p}")
             params.extend([partition.begin, partition.end])
         query = (
-            f"SELECT {col_list} FROM {self._stream} "
+            f"SELECT {col_list} FROM {self._resource} "
             f"WHERE {' AND '.join(where)}"
         )
         rows = self._backend.execute(query, params)
@@ -90,10 +90,10 @@ class SQLDestination(Destination):
         records = page.to_records()
         if not records:
             return
-        target = self._backend.introspect_columns(self._stream)
+        target = self._backend.introspect_columns(self._resource)
         columns = [c for c in records[0].keys() if c in target]
         if not columns:
             return
-        sql = self._backend.build_upsert_sql(self._stream, columns, self._primary_key)
+        sql = self._backend.build_upsert_sql(self._resource, columns, self._primary_key)
         rows = [tuple(record.get(c) for c in columns) for record in records]
         self._backend.executemany(sql, rows)

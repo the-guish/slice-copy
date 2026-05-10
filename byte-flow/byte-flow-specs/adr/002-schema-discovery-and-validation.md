@@ -24,12 +24,12 @@ Values may be nested (e.g. a `dict` containing a `list` of `dict`s), but the top
 
 ### Field selection in the pipeline definition
 
-By default a pipeline pulls **all fields** from the source stream. The user may optionally restrict the field set using one of two mutually exclusive options:
+By default a pipeline pulls **all fields** from the source resource. The user may optionally restrict the field set using one of two mutually exclusive options:
 
 ```yaml
 source:
   connector: postgres
-  stream: orders
+  resource: orders
   # Option A — pull only these fields:
   include_fields:
     - id

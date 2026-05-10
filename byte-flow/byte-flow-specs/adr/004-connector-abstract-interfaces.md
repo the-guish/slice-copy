@@ -51,7 +51,7 @@ A destination must implement the following abstract methods:
 
 ### Configuration and construction
 
-Both source and destination receive all configuration — connector type, stream, credentials, connection parameters — at construction time via dependency injection. The abstract interface methods deal only with data flow and schema operations; no method accepts raw configuration.
+Both source and destination receive all configuration — connector type, resource, credentials, connection parameters — at construction time via dependency injection. The abstract interface methods deal only with data flow and schema operations; no method accepts raw configuration.
 
 This is consistent with the architecture principle of relying on proper abstractions through `abc` or `Protocol` with dependency injection.
 

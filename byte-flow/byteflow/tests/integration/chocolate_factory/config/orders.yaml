@@ -1,7 +1,7 @@
 source:
   connector: sqlite
   db_path: /tmp/chocolate_factory_source.db
-  stream: orders
+  resource: orders
   seek_from: 2026-04-20T00:00:00
 
 destination:

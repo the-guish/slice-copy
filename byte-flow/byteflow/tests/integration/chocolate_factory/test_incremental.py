@@ -154,12 +154,12 @@ def test_chocolate_factory_incremental_then_backfill():
 
     source = SQLSource(
         backend=src_backend,
-        stream="orders",
+        resource="orders",
         seek_key="created_at",
     )
     destination = SQLDestination(
         backend=wh_backend,
-        stream="orders",
+        resource="orders",
         primary_key=["order_id"],
     )
     state_store = StateStoreSQL(backend=state_backend)

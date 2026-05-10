@@ -14,7 +14,7 @@ class SQLSource(Source):
     def __init__(
         self,
         backend: SQLBackend,
-        stream: str,
+        resource: str,
         update_key: str = "updated_at",
         seek_key: Optional[str] = None,
         include_fields: Optional[List[str]] = None,
@@ -25,7 +25,7 @@ class SQLSource(Source):
                 "include_fields and exclude_fields are mutually exclusive"
             )
         self._backend = backend
-        self._stream = stream
+        self._resource = resource
         self._update_key = update_key
         self._seek_key = seek_key
         self._include_fields = include_fields
@@ -52,30 +52,30 @@ class SQLSource(Source):
 
     def _resolve_columns(self) -> Dict[str, FieldType]:
         try:
-            self._backend.execute(f"SELECT * FROM {self._stream} LIMIT 1", [])
+            self._backend.execute(f"SELECT * FROM {self._resource} LIMIT 1", [])
         except Exception as e:
             raise ValueError(
-                f"table {self._stream!r} does not exist"
+                f"table {self._resource!r} does not exist"
             ) from e
-        all_columns = self._backend.introspect_columns(self._stream)
+        all_columns = self._backend.introspect_columns(self._resource)
         if not all_columns:
-            raise ValueError(f"table {self._stream!r} has no columns")
+            raise ValueError(f"table {self._resource!r} has no columns")
         if self._update_key not in all_columns:
             raise ValueError(
                 f"cursor field {self._update_key!r} "
-                f"does not exist in table {self._stream!r}"
+                f"does not exist in table {self._resource!r}"
             )
         if self._seek_key is not None and self._seek_key not in all_columns:
             raise ValueError(
                 f"partition key {self._seek_key!r} "
-                f"does not exist in table {self._stream!r}"
+                f"does not exist in table {self._resource!r}"
             )
         if self._include_fields:
             missing = [f for f in self._include_fields if f not in all_columns]
             if missing:
                 raise ValueError(
                     f"include_fields {missing!r} "
-                    f"do not exist in table {self._stream!r}"
+                    f"do not exist in table {self._resource!r}"
                 )
             allowed = set(self._include_fields)
             return {k: v for k, v in all_columns.items() if k in allowed}
@@ -103,7 +103,7 @@ class SQLSource(Source):
             where.append(f"{self._seek_key} < {p}")
             params.extend([partition.begin, partition.end])
         query = (
-            f"SELECT {col_list} FROM {self._stream} "
+            f"SELECT {col_list} FROM {self._resource} "
             f"WHERE {' AND '.join(where)}"
         )
         return query, params

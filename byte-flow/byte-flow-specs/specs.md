@@ -27,7 +27,7 @@
 - **page**: the unit of data returned by a source on each request from byte-flow.
 - **pipeline**: a connection from a source to a destination.
 - **partition**: a subset of a pipeline. For partitioned pipelines, pages are produced per partition.
-- **stream**: an identifier for a specific resource within a source (e.g. a table, an issue type).
+- **resource**: an identifier for a specific resource within a source (e.g. a table, an issue type).
 
 
 ## FUNCTIONAL SPECS
@@ -41,7 +41,7 @@ the user will define a new pipeline by declaring in a .yaml file:
 ```yaml
 source:
    connector: (postgres, jira, github, snowflake, s3, local folder)
-   stream: (table for database connectors, or issues, users for Jira, or pull requests, repos, branches for GitHub, etc.)
+   resource: (table for database connectors, or issues, users for Jira, or pull requests, repos, branches for GitHub, etc.)
    update_key: by default "updated_at"
    seek_from: starting date used as the backfill lower bound.
 
@@ -52,7 +52,7 @@ destination:
 primary_key: (list of one or more field names that uniquely identify a record. Used by upsert destinations to detect existing rows. Required.)
 
 partition_strategy: (optional)
-   seek_key: (none, or a field available in the source stream)
+   seek_key: (none, or a field available in the source resource)
    seek_time_span:
       # date fields: time window size (e.g. hourly, daily, monthly)
       # integer fields: range size (e.g. 1000, 10000, 100000)
@@ -63,7 +63,7 @@ partition_strategy: (optional)
 
 byte-flow derives partition values at runtime — no connector method is needed. The orchestrator uses:
 
-1. The `seek_key` value (the field name in the source stream) and its data type from `source.get_schema()`.
+1. The `seek_key` value (the field name in the source resource) and its data type from `source.get_schema()`.
 2. The `seek_time_span` from the pipeline config.
 3. The checkpoint (or `seek_from` if no checkpoint exists) as the starting point.
 

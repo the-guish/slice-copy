@@ -100,7 +100,7 @@ class Runner:
             raise ValueError("destination.connector is required")
         backend = self._build_backend(connector, dest_config)
         replication = config["replication_strategy"]
-        dest_config.setdefault("stream", config["source"]["stream"])
+        dest_config.setdefault("resource", config["source"]["resource"])
         dest_config["primary_key"] = list(replication["primary_key"])
         dest_config.setdefault(
             "update_key", replication.get("update_key", "updated_at")
