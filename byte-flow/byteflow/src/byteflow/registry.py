@@ -11,3 +11,6 @@ class Registry:
 
     def register_provider(self, key: str, provider: ConnectorProvider) -> None:
         self._providers[key] = provider
+
+
+registry = Registry()
