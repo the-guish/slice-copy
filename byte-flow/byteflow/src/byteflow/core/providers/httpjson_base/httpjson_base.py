@@ -20,7 +20,7 @@ from byteflow.core.contracts.page import RecordsPage
 from byteflow.core.contracts.types import (
     Checkpoint,
     FieldType,
-    PartitionRange,
+    PageRequest,
     PipelineConfig,
     Schema,
     SchemaValidationResult,
@@ -54,7 +54,7 @@ def _filter_records(
     update_key: str,
     page_begin: datetime,
     page_end: datetime,
-    partition: Optional[PartitionRange],
+    partition: Optional[PageRequest],
 ) -> List[Dict[str, Any]]:
     begin = _to_comparable(page_begin)
     end = _to_comparable(page_end)
@@ -66,7 +66,7 @@ def _filter_records(
         if cursor is None or not (begin < cursor <= end):
             continue
         if partition is not None:
-            key = _to_comparable(record.get(partition.field))
+            key = _to_comparable(record.get(partition.seek_field))
             if key is None or not (p_begin <= key < p_end):
                 continue
         out.append(record)
@@ -121,7 +121,7 @@ class HttpJsonResource(Resource):
         resource_name: str,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PartitionRange],
+        partition: Optional[PageRequest],
         update_key: str,
     ) -> Page:
         records = self._fetch_all(resource_name)
@@ -167,7 +167,7 @@ class HttpJsonSource(Source):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PartitionRange],
+        partition: Optional[PageRequest],
     ) -> Page:
         return self._resource.read(
             self._resource_name, page_begin, page_end, partition, self._update_key
@@ -206,13 +206,13 @@ class HttpJsonDestination(Destination):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PartitionRange],
+        partition: Optional[PageRequest],
     ) -> Page:
         return self._resource.read(
             self._resource_name, page_begin, page_end, partition, self._update_key
         )
 
-    def write_page(self, page: Page, partition: Optional[PartitionRange]) -> None:
+    def write_page(self, page: Page, partition: Optional[PageRequest]) -> None:
         records = page.to_records()
         if not records:
             return

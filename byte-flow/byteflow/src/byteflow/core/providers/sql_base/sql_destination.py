@@ -5,7 +5,7 @@ from typing import List, Optional
 
 from byteflow.core.providers.sql_base.sql_resource import SQLResource
 from byteflow.core.contracts.interfaces import Destination, Page
-from byteflow.core.contracts.types import PartitionRange, Schema, SchemaValidationResult
+from byteflow.core.contracts.types import PageRequest, Schema, SchemaValidationResult
 
 
 class SQLDestination(Destination):
@@ -62,13 +62,13 @@ class SQLDestination(Destination):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PartitionRange],
+        partition: Optional[PageRequest],
     ) -> Page:
         return self._resource.read(
             self._resource_name, page_begin, page_end, partition, self._update_key
         )
 
-    def write_page(self, page: Page, partition: Optional[PartitionRange]) -> None:
+    def write_page(self, page: Page, partition: Optional[PageRequest]) -> None:
         records = page.to_records()
         if not records:
             return

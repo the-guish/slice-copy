@@ -24,8 +24,8 @@ class Schema:
 
 
 @dataclass(frozen=True)
-class PartitionRange:
-    field: str
+class PageRequest:
+    seek_field: str
     begin: datetime | int | str
     end: datetime | int | str
     key_value: str

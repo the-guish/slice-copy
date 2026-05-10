@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from byteflow.core.contracts.interfaces import Page, Resource
 from byteflow.core.contracts.page import RecordsPage
-from byteflow.core.contracts.types import FieldType, PartitionRange, Schema
+from byteflow.core.contracts.types import FieldType, PageRequest, Schema
 
 
 class SQLResource(Resource):
@@ -100,7 +100,7 @@ class SQLResource(Resource):
         resource_name: str,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PartitionRange],
+        partition: Optional[PageRequest],
         update_key: str,
     ) -> Page:
         columns = list(self.introspect_fields(resource_name).keys())
@@ -114,8 +114,8 @@ class SQLResource(Resource):
         ]
         params: List[Any] = [page_begin, page_end]
         if partition is not None:
-            where.append(f"{partition.field} >= {p}")
-            where.append(f"{partition.field} < {p}")
+            where.append(f"{partition.seek_field} >= {p}")
+            where.append(f"{partition.seek_field} < {p}")
             params.extend([partition.begin, partition.end])
         query = (
             f"SELECT {col_list} FROM {self.qualify(resource_name)} "

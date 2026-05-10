@@ -7,7 +7,7 @@ from byteflow.core.contracts.interfaces import Destination, Source, StateStore
 from byteflow.core.contracts.types import (
     Checkpoint,
     FieldType,
-    PartitionRange,
+    PageRequest,
     PipelineConfig,
     ReplicationStrategy,
     Schema,
@@ -158,7 +158,7 @@ class ReplicationEngine:
 
     def _compute_next_partition(
         self, last_checkpoint: Optional[Checkpoint]
-    ) -> Optional[PartitionRange]:
+    ) -> Optional[PageRequest]:
         strategy = self._config.replication_strategy
         assert strategy.seek_key is not None
         if strategy.seek_time_span in _DATE_RESOLUTIONS:
@@ -181,7 +181,7 @@ class ReplicationEngine:
         self,
         strategy: ReplicationStrategy,
         last_checkpoint: Optional[Checkpoint],
-    ) -> Optional[PartitionRange]:
+    ) -> Optional[PageRequest]:
         begin = (
             last_checkpoint.page_end
             if last_checkpoint
@@ -190,8 +190,8 @@ class ReplicationEngine:
         if begin >= self._project_end():
             return None
         end = _advance_date(begin, strategy.seek_time_span)
-        return PartitionRange(
-            field=strategy.seek_key,
+        return PageRequest(
+            seek_field=strategy.seek_key,
             begin=begin,
             end=end,
             key_value=_date_partition_label(begin, strategy.seek_time_span),
@@ -201,7 +201,7 @@ class ReplicationEngine:
         self,
         strategy: ReplicationStrategy,
         last_checkpoint: Optional[Checkpoint],
-    ) -> PartitionRange:
+    ) -> PageRequest:
         try:
             range_size = int(strategy.seek_time_span)
         except (TypeError, ValueError) as exc:
@@ -214,14 +214,14 @@ class ReplicationEngine:
         else:
             begin = int(last_checkpoint.seek_key_value) + range_size
         end = begin + range_size
-        return PartitionRange(
-            field=strategy.seek_key,
+        return PageRequest(
+            seek_field=strategy.seek_key,
             begin=begin,
             end=end,
             key_value=str(begin),
         )
 
-    def _checkpoint_for_partition(self, partition: PartitionRange) -> Checkpoint:
+    def _checkpoint_for_partition(self, partition: PageRequest) -> Checkpoint:
         if isinstance(partition.end, datetime):
             return Checkpoint(
                 pipeline_id=self._config.pipeline_id,

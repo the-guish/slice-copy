@@ -6,7 +6,7 @@ from typing import Dict, List, Optional
 from byteflow.core.providers.sql_base.sql_resource import SQLResource
 from byteflow.core.contracts.interfaces import Page, Source
 from byteflow.core.contracts.page import RecordsPage
-from byteflow.core.contracts.types import FieldType, PartitionRange, Schema
+from byteflow.core.contracts.types import FieldType, PageRequest, Schema
 
 
 class SQLSource(Source):
@@ -38,7 +38,7 @@ class SQLSource(Source):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PartitionRange],
+        partition: Optional[PageRequest],
     ) -> Page:
         page = self._resource.read(
             self._resource_name, page_begin, page_end, partition, self._update_key
