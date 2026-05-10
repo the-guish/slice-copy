@@ -7,11 +7,10 @@ from byteflow.connectors.sql_base.sql_destination import SQLDestination
 from byteflow.connectors.sql_base.sql_source import SQLSource
 from byteflow.connectors.sqlite.sqlite_backend import SQLiteBackend
 from byteflow.contracts.interfaces import StateStore
-from byteflow.contracts.types import FieldType, Schema
+from byteflow.contracts.types import FieldType, PipelineConfig, Schema
 from byteflow.engine.sync_engine import (
-    PipelineConfig,
     ReplicationStrategy,
-    SyncEngine,
+    ReplicationEngine,
 )
 from byteflow.state.sql_state_store import StateStoreSQL
 
@@ -107,7 +106,7 @@ def incremental_then_backfill(
             seek_time_span="daily",
         ),
     )
-    engine = SyncEngine(
+    engine = ReplicationEngine(
         source=source,
         destination=destination,
         config=config,

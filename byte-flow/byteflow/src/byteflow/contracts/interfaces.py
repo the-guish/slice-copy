@@ -2,7 +2,10 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from byteflow.contracts.types import PipelineConfig
 
 from byteflow.contracts.types import (
     Checkpoint,
@@ -95,4 +98,18 @@ class SQLAuthManager(AuthManager):
 class HTTPAuthManager(AuthManager):
     @abstractmethod
     def get_auth_headers(self) -> dict[str, str]:
+        ...
+
+
+class ConnectorProvider(ABC):
+    @abstractmethod
+    def new_source(
+        self, config: PipelineConfig, auth_manager: AuthManager
+    ) -> Source:
+        ...
+
+    @abstractmethod
+    def new_destination(
+        self, config: PipelineConfig, auth_manager: AuthManager
+    ) -> Destination:
         ...

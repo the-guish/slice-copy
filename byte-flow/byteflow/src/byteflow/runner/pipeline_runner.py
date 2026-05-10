@@ -11,11 +11,10 @@ from byteflow.connectors.sql_base.sql_destination import SQLDestination
 from byteflow.connectors.sql_base.sql_source import SQLSource
 from byteflow.connectors.sqlite.sqlite_backend import SQLiteBackend
 from byteflow.contracts.interfaces import StateStore
-from byteflow.contracts.types import Checkpoint
+from byteflow.contracts.types import Checkpoint, PipelineConfig
 from byteflow.engine.sync_engine import (
-    PipelineConfig,
     ReplicationStrategy,
-    SyncEngine,
+    ReplicationEngine,
 )
 from byteflow.state.sql_state_store import StateStoreSQL
 
@@ -25,12 +24,12 @@ BACKEND_REGISTRY: Dict[str, Type[SQLBackend]] = {
 }
 
 
-def setup_engine(config_dir: Path, pipeline: str) -> SyncEngine:
+def setup_engine(config_dir: Path, pipeline: str) -> ReplicationEngine:
     config = _load_config(Path(config_dir), pipeline)
     source = _build_source(config)
     destination = _build_destination(config)
     state_store = _build_state_store(config)
-    return SyncEngine(
+    return ReplicationEngine(
         source=source,
         destination=destination,
         config=_build_pipeline_config(pipeline, config),
@@ -125,7 +124,7 @@ def _build_pipeline_config(
 
 
 def run(
-    engine: SyncEngine, mode: str, dry_run: bool = False
+    engine: ReplicationEngine, mode: str, dry_run: bool = False
 ) -> Optional[Checkpoint]:
     if mode == "incremental":
         return engine.run_incremental(dry_run=dry_run)

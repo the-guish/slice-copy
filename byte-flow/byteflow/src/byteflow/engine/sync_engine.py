@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, Callable, Dict, List, Optional
+from typing import Callable, List, Optional
 
 from byteflow.contracts.interfaces import Destination, Source, StateStore
 from byteflow.contracts.types import (
     Checkpoint,
     FieldType,
     PartitionRange,
+    PipelineConfig,
     Schema,
     SchemaValidationResult,
 )
@@ -27,16 +28,7 @@ class ReplicationStrategy:
     seek_time_span: Optional[str] = None
 
 
-@dataclass(frozen=True)
-class PipelineConfig:
-    pipeline_id: str
-    resource: str
-    source: Dict[str, Any]
-    destination: Dict[str, Any]
-    replication_strategy: ReplicationStrategy
-
-
-class SyncEngine:
+class ReplicationEngine:
     """Drives a single sync run between an injected source and destination.
 
     Schema validation, page-range computation, partition enumeration, and
