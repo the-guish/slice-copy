@@ -1,0 +1,11 @@
+source:
+  connector: sql
+  stream: customers
+  updated_timestamp_field: updated_at
+  sync_from: 2026-01-01T00:00:00
+
+destination:
+  connector: sql
+
+primary_key:
+  - customer_id
