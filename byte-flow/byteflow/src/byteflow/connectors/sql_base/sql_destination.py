@@ -6,7 +6,7 @@ from typing import Any, List, Optional
 from byteflow.connectors.sql_base.sql_backend import SQLBackend
 from byteflow.contracts.interfaces import Destination, Page
 from byteflow.contracts.types import PartitionRange, Schema, SchemaValidationResult
-from byteflow.page import RecordsPage
+from byteflow.contracts.page import RecordsPage
 
 
 class SQLDestination(Destination):

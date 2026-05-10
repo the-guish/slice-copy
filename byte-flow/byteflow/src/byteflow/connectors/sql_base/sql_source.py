@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from byteflow.connectors.sql_base.sql_backend import SQLBackend
 from byteflow.contracts.interfaces import Page, Source
 from byteflow.contracts.types import FieldType, PartitionRange, Schema
-from byteflow.page import RecordsPage
+from byteflow.contracts.page import RecordsPage
 
 
 class SQLSource(Source):
