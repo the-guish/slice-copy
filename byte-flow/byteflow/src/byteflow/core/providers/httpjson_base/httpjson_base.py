@@ -265,5 +265,7 @@ class HttpJsonIntegrationProvider(IntegrationProvider):
             update_key=rs.update_key,
         )
 
-    def get_state_store(self, auth_manager: Optional[AuthManager] = None) -> StateStore:
+    def get_state_store(
+        self, config: Dict[str, Any], auth_manager: Optional[AuthManager] = None
+    ) -> StateStore:
         return HttpJsonStateStore()

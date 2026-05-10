@@ -138,9 +138,11 @@ class SQLiteIntegrationProvider(IntegrationProvider):
             update_key=rs.update_key,
         )
 
-    def get_state_store(self, auth_manager: AuthManager | None) -> StateStore:
+    def get_state_store(
+        self, config: Dict[str, Any], auth_manager: AuthManager | None
+    ) -> StateStore:
         resource = SQLiteResource(
             db_path=auth_manager.db_path,
-            schema=getattr(auth_manager, "schema", None),
+            schema=config.get("schema"),
         )
         return StateStoreSQL(resource=resource)
