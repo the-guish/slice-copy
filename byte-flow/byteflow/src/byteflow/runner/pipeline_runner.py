@@ -54,7 +54,7 @@ def _build_source(config: Dict[str, Any]) -> SQLSource:
     connector = kwargs.pop("connector", None)
     if connector is None:
         raise ValueError("source.connector is required")
-    kwargs.pop("seek_from", None)
+    kwargs["resource"] = config["resource"]
     replication = config["replication_strategy"]
     if "seek_key" in replication:
         kwargs.setdefault("seek_key", replication["seek_key"])
@@ -81,7 +81,7 @@ def _build_destination(config: Dict[str, Any]) -> SQLDestination:
         raise ValueError("destination.connector is required")
     backend = _build_backend(connector, dest_config)
     replication = config["replication_strategy"]
-    dest_config.setdefault("resource", config["source"]["resource"])
+    dest_config.setdefault("resource", config["resource"])
     dest_config["primary_key"] = list(replication["primary_key"])
     dest_config.setdefault(
         "update_key", replication.get("update_key", "updated_at")
@@ -101,14 +101,14 @@ def _build_state_store(config: Dict[str, Any]) -> StateStore:
 def _build_pipeline_config(
     pipeline: str, config: Dict[str, Any]
 ) -> PipelineConfig:
-    source = config["source"]
-    seek_from = source["seek_from"]
+    rs = config["replication_strategy"]
+    seek_from = rs["seek_from"]
     if isinstance(seek_from, str):
         seek_from = datetime.fromisoformat(seek_from)
-    rs = config["replication_strategy"]
     seek_time_span = rs.get("seek_time_span")
     replication_strategy = ReplicationStrategy(
         primary_key=list(rs["primary_key"]),
+        seek_from=seek_from,
         update_key=rs.get("update_key", "updated_at"),
         seek_key=rs.get("seek_key"),
         seek_time_span=(
@@ -117,7 +117,9 @@ def _build_pipeline_config(
     )
     return PipelineConfig(
         pipeline_id=pipeline,
-        seek_from=seek_from,
+        resource=config["resource"],
+        source=dict(config["source"]),
+        destination=dict(config["destination"]),
         replication_strategy=replication_strategy,
     )
 

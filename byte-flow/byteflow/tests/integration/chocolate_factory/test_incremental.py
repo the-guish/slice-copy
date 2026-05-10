@@ -96,9 +96,12 @@ def incremental_then_backfill(
 
     config = PipelineConfig(
         pipeline_id="orders",
-        seek_from=SEEK_FROM,
+        resource="orders",
+        source={"connector": "sqlite", "db_path": str(SOURCE_DB)},
+        destination={"connector": "sqlite", "db_path": str(WAREHOUSE_DB)},
         replication_strategy=ReplicationStrategy(
             primary_key=["order_id"],
+            seek_from=SEEK_FROM,
             update_key="updated_at",
             seek_key="created_at",
             seek_time_span="daily",

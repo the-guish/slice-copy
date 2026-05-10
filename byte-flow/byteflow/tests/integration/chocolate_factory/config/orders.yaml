@@ -1,16 +1,17 @@
 source:
   connector: sqlite
   db_path: /tmp/chocolate_factory_source.db
-  resource: orders
-  seek_from: 2026-04-20T00:00:00
 
 destination:
   connector: sqlite
   db_path: /tmp/chocolate_factory_warehouse.db
 
+resource: orders
+
 replication_strategy:
   primary_key:
     - order_id
+  seek_from: 2026-04-20T00:00:00
   seek_key: created_at
   update_key: updated_at
   seek_time_span: daily

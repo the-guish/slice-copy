@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Callable, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from byteflow.contracts.interfaces import Destination, Source, StateStore
 from byteflow.contracts.types import (
@@ -21,6 +21,7 @@ _DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}
 @dataclass(frozen=True)
 class ReplicationStrategy:
     primary_key: List[str]
+    seek_from: datetime
     update_key: str = "updated_at"
     seek_key: Optional[str] = None
     seek_time_span: Optional[str] = None
@@ -29,7 +30,9 @@ class ReplicationStrategy:
 @dataclass(frozen=True)
 class PipelineConfig:
     pipeline_id: str
-    seek_from: datetime
+    resource: str
+    source: Dict[str, Any]
+    destination: Dict[str, Any]
     replication_strategy: ReplicationStrategy
 
 
@@ -125,7 +128,7 @@ class SyncEngine:
         dry_run: bool,
     ) -> Optional[Checkpoint]:
         page_begin = (
-            last_checkpoint.page_end if last_checkpoint else self._config.seek_from
+            last_checkpoint.page_end if last_checkpoint else self._config.replication_strategy.seek_from
         )
         page_end = self._project_end()
         if page_begin >= page_end:
@@ -151,7 +154,7 @@ class SyncEngine:
         if partition is None:
             return last_checkpoint
         page = self._source.get_page(
-            self._config.seek_from, self._project_end(), partition=partition
+            self._config.replication_strategy.seek_from, self._project_end(), partition=partition
         )
         if dry_run:
             return last_checkpoint
@@ -197,7 +200,7 @@ class SyncEngine:
         last_checkpoint: Optional[Checkpoint],
     ) -> Optional[PartitionRange]:
         begin = (
-            last_checkpoint.page_end if last_checkpoint else self._config.seek_from
+            last_checkpoint.page_end if last_checkpoint else self._config.replication_strategy.seek_from
         )
         if begin >= self._project_end():
             return None
