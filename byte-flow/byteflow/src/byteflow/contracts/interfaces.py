@@ -116,6 +116,6 @@ class IntegrationProvider(ABC):
 
     @abstractmethod
     def get_state_store(
-        self, config: PipelineConfig, auth_manager: AuthManager | None
+        self, auth_manager: AuthManager | None
     ) -> StateStore:
         ...

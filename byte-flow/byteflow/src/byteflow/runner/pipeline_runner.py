@@ -18,6 +18,7 @@ from byteflow.registry import registry
 def setup_engine(
     config_dir: Path,
     pipeline: str,
+    state_store_provider_key: str,
     source_auth_manager: Optional[AuthManager] = None,
     destination_auth_manager: Optional[AuthManager] = None,
     state_store_auth_manager: Optional[AuthManager] = None,
@@ -28,12 +29,13 @@ def setup_engine(
     destination_provider = registry.get_provider(
         config["destination"]["connector"]
     )
+    state_store_provider = registry.get_provider(state_store_provider_key)
     source = source_provider.new_source(pipeline_config, source_auth_manager)
     destination = destination_provider.new_destination(
         pipeline_config, destination_auth_manager
     )
-    state_store = destination_provider.get_state_store(
-        pipeline_config, state_store_auth_manager
+    state_store = state_store_provider.get_state_store(
+        state_store_auth_manager
     )
     return ReplicationEngine(
         source=source,

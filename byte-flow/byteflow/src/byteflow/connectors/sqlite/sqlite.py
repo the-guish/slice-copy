@@ -130,7 +130,7 @@ class SQLiteIntegrationProvider(IntegrationProvider):
         )
 
     def get_state_store(
-        self, config: PipelineConfig, auth_manager: AuthManager | None
+        self, auth_manager: AuthManager | None
     ) -> StateStore:
-        backend = SQLiteBackend(db_path=config.destination["db_path"])
+        backend = SQLiteBackend(db_path=auth_manager.db_path)
         return StateStoreSQL(backend=backend)
