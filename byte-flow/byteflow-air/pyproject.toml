@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "byteflow-air"
 version = "0.1.0"
 description = "Apache Airflow integration for byteflow"
-requires-python = ">=3.11"
+requires-python = ">=3.10"
 dependencies = [
     "byteflow>=0.1.0",
     "apache-airflow>=2.8",
