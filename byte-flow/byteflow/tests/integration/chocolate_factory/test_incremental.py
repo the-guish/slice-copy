@@ -6,7 +6,7 @@ from typing import Any, Dict, List
 import byteflow.connectors.sqlite  # noqa: F401  (registers the sqlite provider)
 from byteflow.connectors.sql_base.sql_destination import SQLDestination
 from byteflow.contracts.types import FieldType, Schema
-from byteflow.runner.pipeline_runner import setup_engine
+from byteflow.execution.execution import setup_engine
 
 
 CONFIG_DIR = Path(__file__).parent / "config"

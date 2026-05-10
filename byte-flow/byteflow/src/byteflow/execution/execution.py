@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 import yaml
 
 from byteflow.contracts.interfaces import AuthManager
-from byteflow.contracts.types import Checkpoint, PipelineConfig
+from byteflow.contracts.types import PipelineConfig
 from byteflow.engine.sync_engine import (
     ReplicationStrategy,
     ReplicationEngine,
@@ -80,13 +80,3 @@ def _build_pipeline_config(
         destination=dict(config["destination"]),
         replication_strategy=replication_strategy,
     )
-
-
-def run(
-    engine: ReplicationEngine, mode: str, dry_run: bool = False
-) -> Optional[Checkpoint]:
-    if mode == "incremental":
-        return engine.run_incremental(dry_run=dry_run)
-    if mode == "backfill":
-        return engine.run_backfill(dry_run=dry_run)
-    raise ValueError(f"unknown run mode: {mode!r}")
