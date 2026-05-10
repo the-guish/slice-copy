@@ -1,10 +1,9 @@
 from datetime import datetime
 from pathlib import Path
 
-from byteflow.connectors.sql_template.sql_template_destination import SQLDestination
-from byteflow.connectors.sql_template.sql_template_source import SQLSource
-from byteflow.connectors.sqlite.sqlite_destination import SQLiteDestination
-from byteflow.connectors.sqlite.sqlite_source import SQLiteSource
+from byteflow.connectors.sql_base.sql_destination import SQLDestination
+from byteflow.connectors.sql_base.sql_source import SQLSource
+from byteflow.connectors.sqlite.sqlite_backend import SQLiteBackend
 from byteflow.contracts.types import FieldType, Schema
 from byteflow.engine.sync_engine import (
     PartitionStrategy,
@@ -86,18 +85,21 @@ def test_chocolate_factory_incremental_then_backfill():
     for path in SQLITE_FILES:
         path.unlink(missing_ok=True)
 
-    source = SQLiteSource(
-        db_path=str(SOURCE_DB),
+    src_backend = SQLiteBackend(db_path=str(SOURCE_DB))
+    wh_backend = SQLiteBackend(db_path=str(WAREHOUSE_DB))
+
+    source = SQLSource(
+        backend=src_backend,
         stream="orders",
         partition_field="created_at",
     )
-    destination = SQLiteDestination(
-        db_path=str(WAREHOUSE_DB),
+    destination = SQLDestination(
+        backend=wh_backend,
         stream="orders",
         primary_key=["order_id"],
     )
-    source_seeder = SQLiteDestination(
-        db_path=str(SOURCE_DB),
+    source_seeder = SQLDestination(
+        backend=src_backend,
         stream="orders",
         primary_key=["order_id"],
     )

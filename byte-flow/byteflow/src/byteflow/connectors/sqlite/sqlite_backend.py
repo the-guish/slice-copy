@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any, Dict, List
 
-from byteflow.connectors.sql_template.sql_template_destination import SQLDestination
+from byteflow.connectors.sql_base.sql_backend import SQLBackend
 from byteflow.contracts.types import FieldType, Schema
 
 
@@ -26,7 +26,6 @@ _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
     "TIMESTAMP": FieldType.STR,
 }
 
-
 _FIELDTYPE_TO_SQLITE: Dict[FieldType, str] = {
     FieldType.INT: "INTEGER",
     FieldType.FLOAT: "REAL",
@@ -36,26 +35,20 @@ _FIELDTYPE_TO_SQLITE: Dict[FieldType, str] = {
 }
 
 
-class SQLiteDestination(SQLDestination):
-    def __init__(
-        self,
-        db_path: str,
-        stream: str,
-        primary_key: List[str],
-        updated_timestamp_field: str = "updated_at",
-    ) -> None:
-        super().__init__(
-            stream=stream,
-            primary_key=primary_key,
-            updated_timestamp_field=updated_timestamp_field,
-        )
+class SQLiteBackend(SQLBackend):
+
+    def __init__(self, db_path: str) -> None:
         self._db_path = db_path
 
-    def _connect(self) -> Any:
+    @property
+    def param_marker(self) -> str:
+        return "?"
+
+    def connect(self) -> Any:
         return sqlite3.connect(self._db_path)
 
-    def _introspect_columns(self) -> Dict[str, FieldType]:
-        rows = self._execute(f"PRAGMA table_info({self._stream})", [])
+    def introspect_columns(self, table: str) -> Dict[str, FieldType]:
+        rows = self.execute(f"PRAGMA table_info({table})", [])
         columns: Dict[str, FieldType] = {}
         for _, name, raw_type, *_ in rows:
             normalized = raw_type.upper().split("(", 1)[0].strip()
@@ -67,39 +60,34 @@ class SQLiteDestination(SQLDestination):
             columns[name] = field_type
         return columns
 
-    def _create_table(self, schema: Schema) -> None:
+    def create_table(
+        self, table: str, schema: Schema, primary_key: List[str]
+    ) -> None:
         col_defs = [
-            f"{name} {_FIELDTYPE_TO_SQLITE[field_type]}"
-            for name, field_type in schema.fields.items()
+            f"{name} {_FIELDTYPE_TO_SQLITE[ft]}"
+            for name, ft in schema.fields.items()
         ]
-        pk_csv = ", ".join(self._primary_key)
+        pk_csv = ", ".join(primary_key)
         cols_sql = ", ".join(col_defs)
         sql = (
-            f"CREATE TABLE IF NOT EXISTS {self._stream} "
+            f"CREATE TABLE IF NOT EXISTS {table} "
             f"({cols_sql}, PRIMARY KEY ({pk_csv}))"
         )
-        conn = self._connect()
-        try:
-            cursor = conn.cursor()
-            try:
-                cursor.execute(sql)
-                conn.commit()
-            finally:
-                cursor.close()
-        finally:
-            conn.close()
+        self.execute_write(sql, [])
 
-    def _build_upsert_sql(self, columns: List[str]) -> str:
+    def build_upsert_sql(
+        self, table: str, columns: List[str], primary_key: List[str]
+    ) -> str:
         cols_csv = ", ".join(columns)
-        placeholders = ", ".join(self._PARAM for _ in columns)
-        pk_csv = ", ".join(self._primary_key)
-        non_pk = [c for c in columns if c not in self._primary_key]
+        placeholders = ", ".join(self.param_marker for _ in columns)
+        pk_csv = ", ".join(primary_key)
+        non_pk = [c for c in columns if c not in primary_key]
         if non_pk:
             updates = ", ".join(f"{c} = excluded.{c}" for c in non_pk)
             on_conflict = f"DO UPDATE SET {updates}"
         else:
             on_conflict = "DO NOTHING"
         return (
-            f"INSERT INTO {self._stream} ({cols_csv}) VALUES ({placeholders}) "
+            f"INSERT INTO {table} ({cols_csv}) VALUES ({placeholders}) "
             f"ON CONFLICT({pk_csv}) {on_conflict}"
         )

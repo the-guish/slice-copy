@@ -6,9 +6,10 @@ from typing import Any, Dict, Optional, Type
 
 import yaml
 
-from byteflow.connectors.sqlite.sqlite_destination import SQLiteDestination
-from byteflow.connectors.sqlite.sqlite_source import SQLiteSource
-from byteflow.contracts.interfaces import Destination, Source
+from byteflow.connectors.sql_base.sql_backend import SQLBackend
+from byteflow.connectors.sql_base.sql_destination import SQLDestination
+from byteflow.connectors.sql_base.sql_source import SQLSource
+from byteflow.connectors.sqlite.sqlite_backend import SQLiteBackend
 from byteflow.contracts.types import Checkpoint
 from byteflow.engine.sync_engine import (
     PartitionStrategy,
@@ -17,12 +18,8 @@ from byteflow.engine.sync_engine import (
 )
 
 
-SOURCE_REGISTRY: Dict[str, Type[Source]] = {
-    "sqlite": SQLiteSource,
-}
-
-DESTINATION_REGISTRY: Dict[str, Type[Destination]] = {
-    "sqlite": SQLiteDestination,
+BACKEND_REGISTRY: Dict[str, Type[SQLBackend]] = {
+    "sqlite": SQLiteBackend,
 }
 
 
@@ -72,7 +69,15 @@ class Runner:
             raise ValueError(f"pipeline config {path} must be a mapping")
         return data
 
-    def _build_source(self, config: Dict[str, Any]) -> Source:
+    def _build_backend(self, connector: str, kwargs: Dict[str, Any]) -> SQLBackend:
+        cls = BACKEND_REGISTRY.get(connector)
+        if cls is None:
+            raise ValueError(f"unknown connector: {connector!r}")
+        if connector == "sqlite":
+            return cls(db_path=kwargs.pop("db_path"))
+        raise ValueError(f"unknown connector: {connector!r}")
+
+    def _build_source(self, config: Dict[str, Any]) -> SQLSource:
         kwargs = dict(config["source"])
         connector = kwargs.pop("connector", None)
         if connector is None:
@@ -82,26 +87,22 @@ class Runner:
             kwargs.setdefault(
                 "partition_field", config["partition_strategy"]["partition_field"]
             )
-        cls = SOURCE_REGISTRY.get(connector)
-        if cls is None:
-            raise ValueError(f"unknown source connector: {connector!r}")
-        return cls(**kwargs)
+        backend = self._build_backend(connector, kwargs)
+        return SQLSource(backend=backend, **kwargs)
 
-    def _build_destination(self, config: Dict[str, Any]) -> Destination:
+    def _build_destination(self, config: Dict[str, Any]) -> SQLDestination:
         dest_config = dict(config["destination"])
         connector = dest_config.pop("connector", None)
         if connector is None:
             raise ValueError("destination.connector is required")
-        cls = DESTINATION_REGISTRY.get(connector)
-        if cls is None:
-            raise ValueError(f"unknown destination connector: {connector!r}")
+        backend = self._build_backend(connector, dest_config)
         dest_config.setdefault("stream", config["source"]["stream"])
         dest_config["primary_key"] = config["primary_key"]
         dest_config.setdefault(
             "updated_timestamp_field",
             config["source"].get("updated_timestamp_field", "updated_at"),
         )
-        return cls(**dest_config)
+        return SQLDestination(backend=backend, **dest_config)
 
     def _build_pipeline_config(
         self, pipeline: str, config: Dict[str, Any]

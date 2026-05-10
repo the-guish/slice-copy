@@ -1,29 +1,19 @@
 from __future__ import annotations
 
-from abc import abstractmethod
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
+from byteflow.connectors.sql_base.sql_backend import SQLBackend
 from byteflow.contracts.interfaces import Page, Source
 from byteflow.contracts.types import FieldType, PartitionRange, Schema
 from byteflow.page import RecordsPage
 
 
 class SQLSource(Source):
-    """Template SQL source.
-
-    Concrete dialects (sqlite, postgres, ...) inherit and provide:
-    - ``_connect()`` — a DB-API 2.0 connection.
-    - ``_introspect_columns()`` — the stream's column-to-FieldType map.
-
-    Subclasses may override ``_PARAM`` to switch to a different DB-API
-    paramstyle (e.g. ``"%s"`` for psycopg2).
-    """
-
-    _PARAM = "?"
 
     def __init__(
         self,
+        backend: SQLBackend,
         stream: str,
         updated_timestamp_field: str = "updated_at",
         partition_field: Optional[str] = None,
@@ -34,21 +24,12 @@ class SQLSource(Source):
             raise ValueError(
                 "include_fields and exclude_fields are mutually exclusive"
             )
+        self._backend = backend
         self._stream = stream
         self._updated_timestamp_field = updated_timestamp_field
         self._partition_field = partition_field
         self._include_fields = include_fields
         self._exclude_fields = exclude_fields
-
-    # ---- dialect hooks -----------------------------------------------------
-
-    @abstractmethod
-    def _connect(self) -> Any:
-        """Open and return a DB-API 2.0 connection."""
-
-    @abstractmethod
-    def _introspect_columns(self) -> Dict[str, FieldType]:
-        """Return the underlying stream's full column-to-FieldType map."""
 
     # ---- Source contract ---------------------------------------------------
 
@@ -63,7 +44,7 @@ class SQLSource(Source):
     ) -> Page:
         columns = list(self._resolve_columns().keys())
         query, params = self._build_select(columns, page_begin, page_end, partition)
-        rows = self._execute(query, params)
+        rows = self._backend.execute(query, params)
         records = [dict(zip(columns, row)) for row in rows]
         return RecordsPage(records)
 
@@ -71,12 +52,12 @@ class SQLSource(Source):
 
     def _resolve_columns(self) -> Dict[str, FieldType]:
         try:
-            self._execute(f"SELECT * FROM {self._stream} LIMIT 1", [])
+            self._backend.execute(f"SELECT * FROM {self._stream} LIMIT 1", [])
         except Exception as e:
             raise ValueError(
                 f"table {self._stream!r} does not exist"
             ) from e
-        all_columns = self._introspect_columns()
+        all_columns = self._backend.introspect_columns(self._stream)
         if not all_columns:
             raise ValueError(f"table {self._stream!r} has no columns")
         if self._updated_timestamp_field not in all_columns:
@@ -110,30 +91,19 @@ class SQLSource(Source):
         page_end: datetime,
         partition: Optional[PartitionRange],
     ) -> Tuple[str, List[Any]]:
+        p = self._backend.param_marker
         col_list = ", ".join(columns) if columns else "*"
         where = [
-            f"{self._updated_timestamp_field} > {self._PARAM}",
-            f"{self._updated_timestamp_field} <= {self._PARAM}",
+            f"{self._updated_timestamp_field} > {p}",
+            f"{self._updated_timestamp_field} <= {p}",
         ]
         params: List[Any] = [page_begin, page_end]
         if partition is not None:
-            where.append(f"{self._partition_field} >= {self._PARAM}")
-            where.append(f"{self._partition_field} < {self._PARAM}")
+            where.append(f"{self._partition_field} >= {p}")
+            where.append(f"{self._partition_field} < {p}")
             params.extend([partition.begin, partition.end])
         query = (
             f"SELECT {col_list} FROM {self._stream} "
             f"WHERE {' AND '.join(where)}"
         )
         return query, params
-
-    def _execute(self, query: str, params: List[Any]) -> List[Tuple[Any, ...]]:
-        conn = self._connect()
-        try:
-            cursor = conn.cursor()
-            try:
-                cursor.execute(query, params)
-                return cursor.fetchall()
-            finally:
-                cursor.close()
-        finally:
-            conn.close()
