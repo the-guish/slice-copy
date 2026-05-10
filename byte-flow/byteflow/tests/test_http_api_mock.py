@@ -3,7 +3,7 @@ import urllib.request
 
 import pytest
 
-from tests.http_api_mock import HttpApiMock
+from tests.utils.http_api_mock import HttpApiMock
 
 TOKEN = "test-secret"
 PORT = 18765
