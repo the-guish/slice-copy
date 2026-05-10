@@ -21,7 +21,8 @@ STATE_DB = Path("/tmp/chocolate_factory_state.db")
 SQLITE_FILES = [SOURCE_DB, WAREHOUSE_DB, STATE_DB]
 SOURCE_JSON_DIR = Path("/tmp/chocolate_factory_source_json")
 WAREHOUSE_JSON_DIR = Path("/tmp/chocolate_factory_warehouse_json")
-JSON_DIRS = [SOURCE_JSON_DIR, WAREHOUSE_JSON_DIR]
+JSON_STATE_DIR = Path("/tmp/chocolate_factory_source_json")
+JSON_DIRS = [SOURCE_JSON_DIR, WAREHOUSE_JSON_DIR, JSON_STATE_DIR]
 
 ORDERS_SCHEMA = Schema(
     fields={
@@ -91,7 +92,7 @@ def test_chocolate_factory_incremental_then_backfill():
     load_providers()
     config = _load_config(CONFIG_DIR, "orders")
     pipeline_config = _build_pipeline_config("orders", config)
-    incremental_then_backfill(pipeline_config)
+    incremental_then_backfill(pipeline_config, "sqlite", SimpleNamespace(db_path=str(STATE_DB)))
 
 
 def test_chocolate_factory_json():
@@ -107,13 +108,13 @@ def test_chocolate_factory_json():
     pipeline_config.source["data_dir"]=str(SOURCE_JSON_DIR)
     pipeline_config.destination["connector"]="local_json"
     pipeline_config.destination["data_dir"]=str(WAREHOUSE_JSON_DIR)
-    incremental_then_backfill(pipeline_config)
+    incremental_then_backfill(pipeline_config, "sqlite", SimpleNamespace(db_path=str(STATE_DB)))
 
-def incremental_then_backfill(pipeline_config: PipelineConfig):
+def incremental_then_backfill(pipeline_config: PipelineConfig, state_store_provider_key, state_store_auth_manager):
     engine = _setup_from_config(
         pipeline_config,
-        state_store_provider_key="sqlite",
-        state_store_auth_manager=SimpleNamespace(db_path=str(STATE_DB)),
+        state_store_provider_key=state_store_provider_key,
+        state_store_auth_manager=state_store_auth_manager
     )
 
     destination: Destination = engine._destination # type: ignore
