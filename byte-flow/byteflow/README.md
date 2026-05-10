@@ -44,7 +44,7 @@ replication_strategy:
     - order_id
   seek_from: 2024-01-01T00:00:00
   update_key: updated_at
-  # Optional: enables partitioned backfill
+  # Optional: enables windowed backfill
   seek_key: created_at
   seek_time_span: daily  # hourly | daily | monthly | integer bucket size
 ```
@@ -71,13 +71,13 @@ Captures new and updated records since the last run.
 engine.run_backfill()
 ```
 
-Fills in historical data from `seek_from` forward, one partition at a time.
+Fills in historical data from `seek_from` forward, one seek window at a time.
 
 - **Requires** an existing incremental checkpoint — backfill always trails behind incremental to guarantee no gaps.
 - Supports two strategies:
-  - **Unpartitioned** (no `seek_key`): reads the full historical range `[seek_from, projected_end)` in one page.
-  - **Partitioned** (`seek_key` + `seek_time_span`): advances one time/integer bucket per invocation (e.g., one day at a time), enabling safe restarts and bounded memory usage.
-- Each completed partition persists its own checkpoint, so work is never repeated.
+  - **Full** (no `seek_key`): reads the full historical range `[seek_from, projected_end)` in one page.
+  - **Windowed** (`seek_key` + `seek_time_span`): advances one time/integer bucket per invocation (e.g., one day at a time), enabling safe restarts and bounded memory usage.
+- Each completed seek window persists its own checkpoint, so work is never repeated.
 
 ### Designed to Run Together
 
@@ -92,7 +92,7 @@ The typical pattern is:
 ```
 
 1. `run_incremental()` — keeps the destination up to date from its anchor point forward.
-2. `run_backfill()` — progressively fills the historical window one partition at a time until it catches up to the incremental anchor.
+2. `run_backfill()` — progressively fills the historical window one seek window at a time until it catches up to the incremental anchor.
 
 This split means you can schedule incremental at high frequency (every few minutes) while backfill runs at a slower cadence, and the two never conflict.
 
@@ -101,9 +101,9 @@ This split means you can schedule incremental at high frequency (every few minut
 | Property | Description |
 |----------|-------------|
 | **At-least-once delivery** | Records may be delivered more than once on crash/retry. Destinations must handle upserts on primary key. |
-| **Checkpoint-based progress** | State is durably stored after each successful page write. Resuming after failure replays only the current partition. |
+| **Checkpoint-based progress** | State is durably stored after each successful page write. Resuming after failure replays only the current seek window. |
 | **No data gaps** | Backfill cannot start before incremental establishes its anchor. The projected end boundary ensures full coverage. |
-| **Bounded pages** | Partitioned backfill processes one time bucket per call, keeping memory and transaction sizes predictable. |
+| **Bounded pages** | Windowed backfill processes one time bucket per call, keeping memory and transaction sizes predictable. |
 | **Schema validation** | Source schema is validated against the destination before any data transfer. Incompatible schemas fail fast. |
 
 ## Use in Airflow

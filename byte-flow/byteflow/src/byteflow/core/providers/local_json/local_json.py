@@ -66,19 +66,19 @@ def _filter_records(
     update_key: str,
     page_begin: datetime,
     page_end: datetime,
-    partition: Optional[PageRequest],
+    seek_window: Optional[PageRequest],
 ) -> List[Dict[str, Any]]:
     begin = _to_comparable(page_begin)
     end = _to_comparable(page_end)
-    p_begin = _to_comparable(partition.begin) if partition else None
-    p_end = _to_comparable(partition.end) if partition else None
+    p_begin = _to_comparable(seek_window.begin) if seek_window else None
+    p_end = _to_comparable(seek_window.end) if seek_window else None
     out: List[Dict[str, Any]] = []
     for record in records:
         cursor = _to_comparable(record.get(update_key))
         if cursor is None or not (begin < cursor <= end):
             continue
-        if partition is not None:
-            key = _to_comparable(record.get(partition.seek_field))
+        if seek_window is not None:
+            key = _to_comparable(record.get(seek_window.seek_field))
             if key is None or not (p_begin <= key < p_end):
                 continue
         out.append(record)
@@ -125,12 +125,12 @@ class LocalJsonResource(Resource):
         resource_name: str,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PageRequest],
+        seek_window: Optional[PageRequest],
         update_key: str,
     ) -> Page:
         records = _read_records(self._resource_dir(resource_name))
         return RecordsPage(
-            _filter_records(records, update_key, page_begin, page_end, partition)
+            _filter_records(records, update_key, page_begin, page_end, seek_window)
         )
 
     def _resource_dir(self, resource_name: str) -> Path:
@@ -162,7 +162,7 @@ class LocalJsonSource(Source):
             )
         if self._seek_key is not None and self._seek_key not in columns:
             raise ValueError(
-                f"partition key {self._seek_key!r} not present in "
+                f"seek key {self._seek_key!r} not present in "
                 f"resource {self._resource_name!r}"
             )
         return Schema(fields=columns)
@@ -171,10 +171,10 @@ class LocalJsonSource(Source):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PageRequest],
+        seek_window: Optional[PageRequest],
     ) -> Page:
         return self._resource.read(
-            self._resource_name, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, seek_window, self._update_key
         )
 
 
@@ -212,13 +212,13 @@ class LocalJsonDestination(Destination):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PageRequest],
+        seek_window: Optional[PageRequest],
     ) -> Page:
         return self._resource.read(
-            self._resource_name, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, seek_window, self._update_key
         )
 
-    def write_page(self, page: Page, partition: Optional[PageRequest]) -> None:
+    def write_page(self, page: Page, seek_window: Optional[PageRequest]) -> None:
         records = page.to_records()
         if not records:
             return

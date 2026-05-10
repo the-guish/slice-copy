@@ -100,7 +100,7 @@ class SQLResource(Resource):
         resource_name: str,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PageRequest],
+        seek_window: Optional[PageRequest],
         update_key: str,
     ) -> Page:
         columns = list(self.introspect_fields(resource_name).keys())
@@ -113,10 +113,10 @@ class SQLResource(Resource):
             f"{update_key} <= {p}",
         ]
         params: List[Any] = [page_begin, page_end]
-        if partition is not None:
-            where.append(f"{partition.seek_field} >= {p}")
-            where.append(f"{partition.seek_field} < {p}")
-            params.extend([partition.begin, partition.end])
+        if seek_window is not None:
+            where.append(f"{seek_window.seek_field} >= {p}")
+            where.append(f"{seek_window.seek_field} < {p}")
+            params.extend([seek_window.begin, seek_window.end])
         query = (
             f"SELECT {col_list} FROM {self.qualify(resource_name)} "
             f"WHERE {' AND '.join(where)}"

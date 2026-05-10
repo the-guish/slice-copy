@@ -38,10 +38,10 @@ class SQLSource(Source):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PageRequest],
+        seek_window: Optional[PageRequest],
     ) -> Page:
         page = self._resource.read(
-            self._resource_name, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, seek_window, self._update_key
         )
         if not (self._include_fields or self._exclude_fields):
             return page
@@ -69,7 +69,7 @@ class SQLSource(Source):
             )
         if self._seek_key is not None and self._seek_key not in all_columns:
             raise ValueError(
-                f"partition key {self._seek_key!r} "
+                f"seek key {self._seek_key!r} "
                 f"does not exist in resource {self._resource_name!r}"
             )
         if self._include_fields:

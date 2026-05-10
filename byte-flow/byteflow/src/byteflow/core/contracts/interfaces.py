@@ -51,7 +51,7 @@ class Resource(ABC):
         resource_name: str,
         page_begin: datetime,
         page_end: datetime,
-        partition: PageRequest | None,
+        seek_window: PageRequest | None,
         update_key: str,
     ) -> Page: ...
 
@@ -65,10 +65,10 @@ class Source(ABC):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: PageRequest | None,
+        seek_window: PageRequest | None,
     ) -> Page:
         # Return records where page_begin < updated_at <= page_end. When
-        # partition is provided, also filter by the partition key range.
+        # seek_window is provided, also filter by the seek key range.
         ...
 
 
@@ -87,7 +87,7 @@ class Destination(ABC):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: PageRequest | None,
+        seek_window: PageRequest | None,
     ) -> Page:
         # Read records from the destination in the same shape that a Source
         # would emit them, for select queries and reconciliation.
@@ -97,7 +97,7 @@ class Destination(ABC):
     def write_page(
         self,
         page: Page,
-        partition: PageRequest | None,
+        seek_window: PageRequest | None,
     ) -> None: ...
 
 

@@ -21,7 +21,7 @@ _DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}
 class ReplicationEngine:
     """Drives a single sync run between an injected source and destination.
 
-    Schema validation, page-range computation, partition enumeration, and
+    Schema validation, page-range computation, seek-window enumeration, and
     page transfer happen here. Reading and persisting checkpoints, parsing
     pipeline YAML, and constructing connectors are the runner's job.
     """
@@ -71,10 +71,10 @@ class ReplicationEngine:
         page_begin = last_checkpoint.page_end
         if page_end <= page_begin:
             return last_checkpoint
-        page = self._source.get_page(page_begin, page_end, partition=None)
+        page = self._source.get_page(page_begin, page_end, seek_window=None)
         if dry_run:
             return last_checkpoint
-        self._destination.write_page(page, partition=None)
+        self._destination.write_page(page, seek_window=None)
         new_cp = Checkpoint(
             pipeline_id=self._config.pipeline_id,
             mode="incremental",
@@ -99,12 +99,12 @@ class ReplicationEngine:
             self._config.pipeline_id, "backfill"
         )
         if self._config.replication_strategy.seek_key is None:
-            return self._run_unpartitioned_backfill(last_checkpoint, dry_run)
-        return self._run_partitioned_backfill(last_checkpoint, dry_run)
+            return self._run_full_backfill(last_checkpoint, dry_run)
+        return self._run_windowed_backfill(last_checkpoint, dry_run)
 
     # ---- internals ---------------------------------------------------------
 
-    def _run_unpartitioned_backfill(
+    def _run_full_backfill(
         self,
         last_checkpoint: Optional[Checkpoint],
         dry_run: bool,
@@ -117,10 +117,10 @@ class ReplicationEngine:
         page_end = self._project_end()
         if page_begin >= page_end:
             return last_checkpoint
-        page = self._source.get_page(page_begin, page_end, partition=None)
+        page = self._source.get_page(page_begin, page_end, seek_window=None)
         if dry_run:
             return last_checkpoint
-        self._destination.write_page(page, partition=None)
+        self._destination.write_page(page, seek_window=None)
         new_cp = Checkpoint(
             pipeline_id=self._config.pipeline_id,
             mode="backfill",
@@ -129,23 +129,23 @@ class ReplicationEngine:
         self._state_store.set_checkpoint(new_cp)
         return new_cp
 
-    def _run_partitioned_backfill(
+    def _run_windowed_backfill(
         self,
         last_checkpoint: Optional[Checkpoint],
         dry_run: bool,
     ) -> Optional[Checkpoint]:
-        partition = self._compute_next_partition(last_checkpoint)
-        if partition is None:
+        seek_window = self._compute_next_seek_window(last_checkpoint)
+        if seek_window is None:
             return last_checkpoint
         page = self._source.get_page(
             self._config.replication_strategy.seek_from,
             self._project_end(),
-            partition=partition,
+            seek_window=seek_window,
         )
         if dry_run:
             return last_checkpoint
-        self._destination.write_page(page, partition=partition)
-        new_cp = self._checkpoint_for_partition(partition)
+        self._destination.write_page(page, seek_window=seek_window)
+        new_cp = self._checkpoint_for_seek_window(seek_window)
         self._state_store.set_checkpoint(new_cp)
         return new_cp
 
@@ -156,28 +156,28 @@ class ReplicationEngine:
         now = self._now_fn()
         return now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
 
-    def _compute_next_partition(
+    def _compute_next_seek_window(
         self, last_checkpoint: Optional[Checkpoint]
     ) -> Optional[PageRequest]:
         strategy = self._config.replication_strategy
         assert strategy.seek_key is not None
         if strategy.seek_time_span in _DATE_RESOLUTIONS:
-            return self._next_date_partition(strategy, last_checkpoint)
+            return self._next_date_seek_window(strategy, last_checkpoint)
         schema = self._source.get_schema()
         field_type = schema.fields.get(strategy.seek_key)
         if field_type is None:
             raise ValueError(f"seek_key '{strategy.seek_key}' not in source schema")
         if field_type is FieldType.INT:
-            return self._next_int_partition(strategy, last_checkpoint)
+            return self._next_int_seek_window(strategy, last_checkpoint)
         if field_type is FieldType.STR:
             raise NotImplementedError(
-                "string-prefix partition enumeration is not implemented in v1"
+                "string-prefix seek-window enumeration is not implemented in v1"
             )
         raise ValueError(
             f"seek_key '{strategy.seek_key}' has unsupported " f"type {field_type!r}"
         )
 
-    def _next_date_partition(
+    def _next_date_seek_window(
         self,
         strategy: ReplicationStrategy,
         last_checkpoint: Optional[Checkpoint],
@@ -194,10 +194,10 @@ class ReplicationEngine:
             seek_field=strategy.seek_key,
             begin=begin,
             end=end,
-            key_value=_date_partition_label(begin, strategy.seek_time_span),
+            key_value=_date_seek_window_label(begin, strategy.seek_time_span),
         )
 
-    def _next_int_partition(
+    def _next_int_seek_window(
         self,
         strategy: ReplicationStrategy,
         last_checkpoint: Optional[Checkpoint],
@@ -221,19 +221,19 @@ class ReplicationEngine:
             key_value=str(begin),
         )
 
-    def _checkpoint_for_partition(self, partition: PageRequest) -> Checkpoint:
-        if isinstance(partition.end, datetime):
+    def _checkpoint_for_seek_window(self, seek_window: PageRequest) -> Checkpoint:
+        if isinstance(seek_window.end, datetime):
             return Checkpoint(
                 pipeline_id=self._config.pipeline_id,
                 mode="backfill",
-                page_end=partition.end,
-                seek_key_value=partition.key_value,
+                page_end=seek_window.end,
+                seek_key_value=seek_window.key_value,
             )
         return Checkpoint(
             pipeline_id=self._config.pipeline_id,
             mode="backfill",
             page_end=self._now_fn(),
-            seek_key_value=partition.key_value,
+            seek_key_value=seek_window.key_value,
         )
 
 
@@ -259,7 +259,7 @@ def _advance_date(begin: datetime, resolution: str) -> datetime:
     raise ValueError(f"unknown date seek_time_span: {resolution!r}")
 
 
-def _date_partition_label(begin: datetime, resolution: str) -> str:
+def _date_seek_window_label(begin: datetime, resolution: str) -> str:
     if resolution == "hourly":
         return begin.strftime("%Y-%m-%d_%H")
     if resolution == "daily":

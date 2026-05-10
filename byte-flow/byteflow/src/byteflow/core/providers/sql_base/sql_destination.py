@@ -62,13 +62,13 @@ class SQLDestination(Destination):
         self,
         page_begin: datetime,
         page_end: datetime,
-        partition: Optional[PageRequest],
+        seek_window: Optional[PageRequest],
     ) -> Page:
         return self._resource.read(
-            self._resource_name, page_begin, page_end, partition, self._update_key
+            self._resource_name, page_begin, page_end, seek_window, self._update_key
         )
 
-    def write_page(self, page: Page, partition: Optional[PageRequest]) -> None:
+    def write_page(self, page: Page, seek_window: Optional[PageRequest]) -> None:
         records = page.to_records()
         if not records:
             return
