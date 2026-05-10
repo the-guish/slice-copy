@@ -23,6 +23,7 @@ dev = [
 [project.entry-points."byteflow.providers"]
 sqlite = "byteflow.core.providers.sqlite.sqlite:SQLiteIntegrationProvider"
 local_json = "byteflow.core.providers.local_json.local_json:LocalJsonIntegrationProvider"
+httpjson_base = "byteflow.core.providers.httpjson_base.httpjson_base:HttpJsonIntegrationProvider"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/byteflow"]
@@ -57,7 +58,7 @@ name = "providers internal layers"
 type = "layers"
 containers = ["byteflow.core.providers"]
 layers = [
-    "sqlite | local_json",
+    "sqlite | local_json | httpjson_base",
     "sql_base",
 ]
 

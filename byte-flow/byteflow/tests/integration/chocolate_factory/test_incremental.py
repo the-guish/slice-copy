@@ -12,12 +12,15 @@ from byteflow.core.execution.execution import (
     _setup_from_config,
 )
 from byteflow.core.registry.registry import load_providers
+from tests.utils.http_api_mock import HttpApiMock
 
 CONFIG_DIR = Path(__file__).parent / "config"
 SOURCE_DB = Path("/tmp/chocolate_factory_source.db")
 WAREHOUSE_DB = Path("/tmp/chocolate_factory_warehouse.db")
 STATE_DB = Path("/tmp/chocolate_factory_state.db")
 SQLITE_FILES = [SOURCE_DB, WAREHOUSE_DB, STATE_DB]
+HTTP_PORT = 18766
+HTTP_TOKEN = "chocolate-http-token"
 SOURCE_JSON_DIR = Path("/tmp/chocolate_factory_source_json")
 WAREHOUSE_JSON_DIR = Path("/tmp/chocolate_factory_warehouse_json")
 JSON_STATE_DIR = Path("/tmp/chocolate_factory_state_json")
@@ -94,6 +97,26 @@ def test_chocolate_factory_incremental_then_backfill():
     incremental_then_backfill(
         pipeline_config, "sqlite", SimpleNamespace(db_path=str(STATE_DB))
     )
+
+
+def test_chocolate_factory_http():
+    SOURCE_DB.unlink(missing_ok=True)
+    STATE_DB.unlink(missing_ok=True)
+
+    load_providers()
+    config = _load_config(CONFIG_DIR, "orders")
+    pipeline_config = _build_pipeline_config("orders", config)
+    pipeline_config.destination["connector"] = "httpjson_base"
+    pipeline_config.destination["base_url"] = f"http://localhost:{HTTP_PORT}"
+    pipeline_config.destination["secret_token"] = HTTP_TOKEN
+
+    mock_server = HttpApiMock(secret_token=HTTP_TOKEN, port=HTTP_PORT)
+    try:
+        incremental_then_backfill(
+            pipeline_config, "sqlite", SimpleNamespace(db_path=str(STATE_DB))
+        )
+    finally:
+        mock_server.stop()
 
 
 def test_chocolate_factory_json():

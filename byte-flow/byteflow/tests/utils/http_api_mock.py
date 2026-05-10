@@ -53,6 +53,16 @@ class HttpApiMock:
                     self.end_headers()
                     return
 
+                parts = self.path.strip("/").split("/")
+
+                if len(parts) == 1:
+                    records = list(mock.data.get(parts[0], {}).values())
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(json.dumps(records).encode())
+                    return
+
                 endpoint, key = self._parse_path()
                 if endpoint is None:
                     self.send_response(400)
