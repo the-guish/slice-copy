@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from byteflow.contracts.interfaces import Destination, Page
@@ -10,6 +11,7 @@ from byteflow.contracts.types import (
     Schema,
     SchemaValidationResult,
 )
+from byteflow.page import RecordsPage
 
 
 class SQLDestination(Destination):
@@ -27,11 +29,17 @@ class SQLDestination(Destination):
 
     _PARAM = "?"
 
-    def __init__(self, stream: str, primary_key: List[str]) -> None:
+    def __init__(
+        self,
+        stream: str,
+        primary_key: List[str],
+        updated_timestamp_field: str = "updated_at",
+    ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
         self._stream = stream
         self._primary_key = primary_key
+        self._updated_timestamp_field = updated_timestamp_field
 
     # ---- dialect hooks -----------------------------------------------------
 
@@ -84,6 +92,32 @@ class SQLDestination(Destination):
             )
         ignored = [f for f in schema.fields if f not in target]
         return SchemaValidationResult(valid=True, ignored_fields=ignored)
+
+    def get_page(
+        self,
+        page_begin: datetime,
+        page_end: datetime,
+        partition: Optional[PartitionRange],
+    ) -> Page:
+        columns = list(self._introspect_columns().keys())
+        if not columns:
+            return RecordsPage([])
+        col_list = ", ".join(columns)
+        where = [
+            f"{self._updated_timestamp_field} > {self._PARAM}",
+            f"{self._updated_timestamp_field} <= {self._PARAM}",
+        ]
+        params: List[Any] = [page_begin, page_end]
+        if partition is not None:
+            where.append(f"{partition.field} >= {self._PARAM}")
+            where.append(f"{partition.field} < {self._PARAM}")
+            params.extend([partition.begin, partition.end])
+        query = (
+            f"SELECT {col_list} FROM {self._stream} "
+            f"WHERE {' AND '.join(where)}"
+        )
+        rows = self._execute(query, params)
+        return RecordsPage([dict(zip(columns, row)) for row in rows])
 
     def write_page(self, page: Page, partition: Optional[PartitionRange]) -> None:
         records = page.to_records()

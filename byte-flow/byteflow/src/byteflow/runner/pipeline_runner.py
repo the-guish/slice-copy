@@ -9,8 +9,8 @@ import yaml
 from byteflow.connectors.sqlite.sqlite_destination import SQLiteDestination
 from byteflow.connectors.sqlite.sqlite_source import SQLiteSource
 from byteflow.contracts.interfaces import Destination, Source
+from byteflow.contracts.types import Checkpoint
 from byteflow.engine.sync_engine import (
-    Checkpoint,
     PartitionStrategy,
     PipelineConfig,
     SyncEngine,
@@ -97,6 +97,10 @@ class Runner:
             raise ValueError(f"unknown destination connector: {connector!r}")
         dest_config.setdefault("stream", config["source"]["stream"])
         dest_config["primary_key"] = config["primary_key"]
+        dest_config.setdefault(
+            "updated_timestamp_field",
+            config["source"].get("updated_timestamp_field", "updated_at"),
+        )
         return cls(**dest_config)
 
     def _build_pipeline_config(

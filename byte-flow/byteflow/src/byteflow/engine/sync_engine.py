@@ -6,6 +6,7 @@ from typing import Callable, List, Optional
 
 from byteflow.contracts.interfaces import Destination, Source
 from byteflow.contracts.types import (
+    Checkpoint,
     FieldType,
     PartitionRange,
     Schema,
@@ -30,12 +31,6 @@ class PipelineConfig:
     sync_from: datetime
     updated_timestamp_field: str = "updated_at"
     partition_strategy: Optional[PartitionStrategy] = None
-
-
-@dataclass(frozen=True)
-class Checkpoint:
-    page_end: datetime
-    partition_key_value: Optional[str] = None
 
 
 class SyncEngine:
@@ -79,7 +74,11 @@ class SyncEngine:
         self.validate_schema()
         page_end = self._now_fn()
         if last_checkpoint is None:
-            return Checkpoint(page_end=page_end)
+            return Checkpoint(
+                pipeline_id=self._config.pipeline_id,
+                mode="incremental",
+                page_end=page_end,
+            )
         page_begin = last_checkpoint.page_end
         if page_end <= page_begin:
             return last_checkpoint
@@ -87,7 +86,11 @@ class SyncEngine:
         if dry_run:
             return last_checkpoint
         self._destination.write_page(page, partition=None)
-        return Checkpoint(page_end=page_end)
+        return Checkpoint(
+            pipeline_id=self._config.pipeline_id,
+            mode="incremental",
+            page_end=page_end,
+        )
 
     def run_backfill(
         self,
@@ -124,7 +127,11 @@ class SyncEngine:
         if dry_run:
             return last_checkpoint
         self._destination.write_page(page, partition=None)
-        return Checkpoint(page_end=page_end)
+        return Checkpoint(
+            pipeline_id=self._config.pipeline_id,
+            mode="backfill",
+            page_end=page_end,
+        )
 
     def _run_partitioned_backfill(
         self,
@@ -218,10 +225,16 @@ class SyncEngine:
     def _checkpoint_for_partition(self, partition: PartitionRange) -> Checkpoint:
         if isinstance(partition.end, datetime):
             return Checkpoint(
-                page_end=partition.end, partition_key_value=partition.key_value
+                pipeline_id=self._config.pipeline_id,
+                mode="backfill",
+                page_end=partition.end,
+                partition_key_value=partition.key_value,
             )
         return Checkpoint(
-            page_end=self._now_fn(), partition_key_value=partition.key_value
+            pipeline_id=self._config.pipeline_id,
+            mode="backfill",
+            page_end=self._now_fn(),
+            partition_key_value=partition.key_value,
         )
 
 

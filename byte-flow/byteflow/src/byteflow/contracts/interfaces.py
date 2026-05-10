@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Any
 
 from byteflow.contracts.types import (
+    Checkpoint,
     Format,
     PartitionRange,
     Schema,
@@ -52,9 +53,30 @@ class Destination(ABC):
         ...
 
     @abstractmethod
+    def get_page(
+        self,
+        page_begin: datetime,
+        page_end: datetime,
+        partition: PartitionRange | None,
+    ) -> Page:
+        # Read records from the destination in the same shape that a Source
+        # would emit them, for select queries and reconciliation.
+        ...
+
+    @abstractmethod
     def write_page(
         self,
         page: Page,
         partition: PartitionRange | None,
     ) -> None:
+        ...
+
+
+class StateStore(ABC):
+    @abstractmethod
+    def get_checkpoint(self, pipeline_id: str, mode: str) -> Checkpoint | None:
+        ...
+
+    @abstractmethod
+    def set_checkpoint(self, checkpoint: Checkpoint) -> None:
         ...

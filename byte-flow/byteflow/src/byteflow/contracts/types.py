@@ -36,3 +36,12 @@ class SchemaValidationResult:
     valid: bool
     message: str | None = None
     ignored_fields: List[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Checkpoint:
+    pipeline_id: str
+    mode: str
+    page_end: datetime
+    partition_key_value: str | None = None
+    updated_at: datetime | None = None

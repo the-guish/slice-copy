@@ -42,8 +42,13 @@ class SQLiteDestination(SQLDestination):
         db_path: str,
         stream: str,
         primary_key: List[str],
+        updated_timestamp_field: str = "updated_at",
     ) -> None:
-        super().__init__(stream=stream, primary_key=primary_key)
+        super().__init__(
+            stream=stream,
+            primary_key=primary_key,
+            updated_timestamp_field=updated_timestamp_field,
+        )
         self._db_path = db_path
 
     def _connect(self) -> Any:
