@@ -14,7 +14,7 @@ from byteflow.contracts.interfaces import (
     StateStore,
 )
 from byteflow.contracts.types import FieldType, PipelineConfig, Schema
-from byteflow.state.sql_state_store import StateStoreSQL
+from byteflow.connectors.sql_base.sql_state_store import StateStoreSQL
 
 
 _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
