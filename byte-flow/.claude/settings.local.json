@@ -4,7 +4,8 @@
       "Bash(python -c \"from byteflow.contracts import interfaces, types; print\\('ok'\\)\")",
       "Bash(PYTHONPATH=src python -c \"from byteflow.contracts import interfaces, types; print\\('ok'\\)\")",
       "Bash(PYTHONPATH=src python *)",
-      "Bash(python *)"
+      "Bash(python *)",
+      "Bash(lint-imports *)"
     ]
   }
 }
