@@ -33,29 +33,29 @@ class Runner:
     and a ``SyncEngine``, and invokes the engine for the requested mode.
     """
 
-    def __init__(self, config_dir: Path) -> None:
+    def __init__(self, config_dir: Path, pipeline: str) -> None:
         self._config_dir = Path(config_dir)
+        self._pipeline = pipeline
+        config = self._load_config(pipeline)
+        self._source = self._build_source(config)
+        self._destination = self._build_destination(config)
+        self._state_store = self._build_state_store(config)
+        self._engine = SyncEngine(
+            source=self._source,
+            destination=self._destination,
+            config=self._build_pipeline_config(pipeline, config),
+            state_store=self._state_store,
+        )
 
     def run(
         self,
-        pipeline: str,
         mode: str,
         dry_run: bool = False,
     ) -> Optional[Checkpoint]:
-        config = self._load_config(pipeline)
-        source = self._build_source(config)
-        destination = self._build_destination(config)
-        state_store = self._build_state_store(config)
-        engine = SyncEngine(
-            source=source,
-            destination=destination,
-            config=self._build_pipeline_config(pipeline, config),
-            state_store=state_store,
-        )
         if mode == "incremental":
-            return engine.run_incremental(dry_run=dry_run)
+            return self._engine.run_incremental(dry_run=dry_run)
         if mode == "backfill":
-            return engine.run_backfill(dry_run=dry_run)
+            return self._engine.run_backfill(dry_run=dry_run)
         raise ValueError(f"unknown run mode: {mode!r}")
 
     # ---- internals ---------------------------------------------------------
