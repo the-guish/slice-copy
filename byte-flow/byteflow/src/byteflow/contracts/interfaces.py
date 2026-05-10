@@ -1,17 +1,15 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Any
+from datetime import datetime
+from typing import Any
 
-if TYPE_CHECKING:
-    from datetime import datetime
-
-    from byteflow.contracts.types import (
-        Format,
-        PartitionRange,
-        Schema,
-        ValidationResult,
-    )
+from byteflow.contracts.types import (
+    Format,
+    PartitionRange,
+    Schema,
+    SchemaValidationResult,
+)
 
 
 class Page(ABC):
@@ -48,7 +46,7 @@ class Source(ABC):
 
 class Destination(ABC):
     @abstractmethod
-    def validate_schema(self, schema: Schema) -> ValidationResult:
+    def validate_schema(self, schema: Schema) -> SchemaValidationResult:
         ...
 
     @abstractmethod
