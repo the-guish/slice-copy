@@ -4,7 +4,7 @@ import sqlite3
 from typing import Any, Dict, List
 
 from byteflow.connectors.sql_template.sql_template_destination import SQLDestination
-from byteflow.contracts.types import FieldType
+from byteflow.contracts.types import FieldType, Schema
 
 
 _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
@@ -24,6 +24,15 @@ _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
     "DATETIME": FieldType.STR,
     "DATE": FieldType.STR,
     "TIMESTAMP": FieldType.STR,
+}
+
+
+_FIELDTYPE_TO_SQLITE: Dict[FieldType, str] = {
+    FieldType.INT: "INTEGER",
+    FieldType.FLOAT: "REAL",
+    FieldType.STR: "TEXT",
+    FieldType.LIST: "TEXT",
+    FieldType.DICT: "TEXT",
 }
 
 
@@ -52,6 +61,28 @@ class SQLiteDestination(SQLDestination):
                 )
             columns[name] = field_type
         return columns
+
+    def _create_table(self, schema: Schema) -> None:
+        col_defs = [
+            f"{name} {_FIELDTYPE_TO_SQLITE[field_type]}"
+            for name, field_type in schema.fields.items()
+        ]
+        pk_csv = ", ".join(self._primary_key)
+        cols_sql = ", ".join(col_defs)
+        sql = (
+            f"CREATE TABLE IF NOT EXISTS {self._stream} "
+            f"({cols_sql}, PRIMARY KEY ({pk_csv}))"
+        )
+        conn = self._connect()
+        try:
+            cursor = conn.cursor()
+            try:
+                cursor.execute(sql)
+                conn.commit()
+            finally:
+                cursor.close()
+        finally:
+            conn.close()
 
     def _build_upsert_sql(self, columns: List[str]) -> str:
         cols_csv = ", ".join(columns)

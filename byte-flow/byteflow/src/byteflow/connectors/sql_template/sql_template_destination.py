@@ -18,6 +18,7 @@ class SQLDestination(Destination):
     Concrete dialects (sqlite, postgres, ...) inherit and provide:
     - ``_connect()`` — a DB-API 2.0 connection.
     - ``_introspect_columns()`` — the target table's column-to-FieldType map.
+    - ``_create_table(schema)`` — create the target table from a source schema.
     - ``_build_upsert_sql(columns)`` — dialect-specific upsert statement
       whose parameter order matches ``columns``.
 
@@ -43,6 +44,10 @@ class SQLDestination(Destination):
         """Return the target table's column-to-FieldType map (empty if absent)."""
 
     @abstractmethod
+    def _create_table(self, schema: Schema) -> None:
+        """Create the target table from a source schema."""
+
+    @abstractmethod
     def _build_upsert_sql(self, columns: List[str]) -> str:
         """Dialect-specific upsert statement keyed on ``self._primary_key``."""
 
@@ -51,10 +56,8 @@ class SQLDestination(Destination):
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
         target = self._introspect_columns()
         if not target:
-            return SchemaValidationResult(
-                valid=False,
-                message=f"target table '{self._stream}' is missing or has no columns",
-            )
+            self._create_table(schema)
+            target = self._introspect_columns()
         missing_pk_target = [k for k in self._primary_key if k not in target]
         if missing_pk_target:
             return SchemaValidationResult(
