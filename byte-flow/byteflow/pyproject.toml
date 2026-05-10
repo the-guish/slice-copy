@@ -22,6 +22,9 @@ dev = [
 [project.scripts]
 byteflow = "byteflow.cli:main"
 
+[project.entry-points."byteflow.providers"]
+sqlite = "byteflow.providers.sqlite.sqlite:SQLiteIntegrationProvider"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/byteflow"]
 

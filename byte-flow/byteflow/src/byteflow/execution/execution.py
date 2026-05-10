@@ -12,7 +12,7 @@ from byteflow.engine.sync_engine import (
     ReplicationStrategy,
     ReplicationEngine,
 )
-from byteflow.registry.registry import registry
+from byteflow.registry.registry import load_providers, registry
 
 
 def setup_engine(
@@ -23,6 +23,7 @@ def setup_engine(
     destination_auth_manager: Optional[AuthManager] = None,
     state_store_auth_manager: Optional[AuthManager] = None,
 ) -> ReplicationEngine:
+    load_providers()
     config = _load_config(Path(config_dir), pipeline)
     pipeline_config = _build_pipeline_config(pipeline, config)
     source_provider = registry.get_provider(config["source"]["connector"])
