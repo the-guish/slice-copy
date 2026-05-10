@@ -19,7 +19,7 @@ _DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}
 
 @dataclass(frozen=True)
 class PartitionStrategy:
-    partition_key: str
+    partition_field: str
     partition_resolution: str
 
 
@@ -77,10 +77,10 @@ class SyncEngine:
         # TODO: only call prepare when there is no previous checkpoint records
         self._destination.prepare(self._source.get_schema())
         self.validate_schema()
-        page_begin = (
-            last_checkpoint.page_end if last_checkpoint else self._config.sync_from
-        )
         page_end = self._now_fn()
+        if last_checkpoint is None:
+            return Checkpoint(page_end=page_end)
+        page_begin = last_checkpoint.page_end
         if page_end <= page_begin:
             return last_checkpoint
         page = self._source.get_page(page_begin, page_end, partition=None)
@@ -157,10 +157,10 @@ class SyncEngine:
         if strategy.partition_resolution in _DATE_RESOLUTIONS:
             return self._next_date_partition(strategy, last_checkpoint)
         schema = self._source.get_schema()
-        field_type = schema.fields.get(strategy.partition_key)
+        field_type = schema.fields.get(strategy.partition_field)
         if field_type is None:
             raise ValueError(
-                f"partition_key '{strategy.partition_key}' not in source schema"
+                f"partition_field '{strategy.partition_field}' not in source schema"
             )
         if field_type is FieldType.INT:
             return self._next_int_partition(strategy, last_checkpoint)
@@ -169,7 +169,7 @@ class SyncEngine:
                 "string-prefix partition enumeration is not implemented in v1"
             )
         raise ValueError(
-            f"partition_key '{strategy.partition_key}' has unsupported "
+            f"partition_field '{strategy.partition_field}' has unsupported "
             f"type {field_type!r}"
         )
 
@@ -185,7 +185,7 @@ class SyncEngine:
             return None
         end = _advance_date(begin, strategy.partition_resolution)
         return PartitionRange(
-            field=strategy.partition_key,
+            field=strategy.partition_field,
             begin=begin,
             end=end,
             key_value=_date_partition_label(begin, strategy.partition_resolution),
@@ -209,7 +209,7 @@ class SyncEngine:
             begin = int(last_checkpoint.partition_key_value) + range_size
         end = begin + range_size
         return PartitionRange(
-            field=strategy.partition_key,
+            field=strategy.partition_field,
             begin=begin,
             end=end,
             key_value=str(begin),

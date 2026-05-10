@@ -3,7 +3,7 @@ source:
   db_path: /tmp/chocolate_factory_source.db
   stream: orders
   updated_timestamp_field: updated_at
-  sync_from: 2026-01-01T00:00:00
+  sync_from: 2026-04-20T00:00:00
 
 destination:
   connector: sqlite
@@ -13,5 +13,5 @@ primary_key:
   - order_id
 
 partition_strategy:
-  partition_key: created_at
+  partition_field: created_at
   partition_resolution: daily

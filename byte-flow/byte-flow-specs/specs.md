@@ -52,7 +52,7 @@ destination:
 primary_key: (list of one or more field names that uniquely identify a record. Used by upsert destinations to detect existing rows. Required.)
 
 partition_strategy: (optional)
-   partition_key: (none, or a field available in the source stream)
+   partition_field: (none, or a field available in the source stream)
    partition_resolution:
       # date fields: time window size (e.g. hourly, daily, monthly)
       # integer fields: range size (e.g. 1000, 10000, 100000)
@@ -63,7 +63,7 @@ partition_strategy: (optional)
 
 byte-flow derives partition values at runtime — no connector method is needed. The orchestrator uses:
 
-1. The `partition_key` field name and its data type from `source.get_schema()`.
+1. The `partition_field` value (the field name in the source stream) and its data type from `source.get_schema()`.
 2. The `partition_resolution` from the pipeline config.
 3. The checkpoint (or `sync_from` if no checkpoint exists) as the starting point.
 
@@ -85,6 +85,7 @@ The typical and preferred partition key is creation date.
 when the user executes byte-flow in incremental mode, the flow will:
 
 - read the checkpoint table to get the last successful sync timestamp for that pipeline — call it `page_begin`.
+- if no checkpoint exists, the first incremental run anchors the checkpoint at the current time and moves no data. Anything older than this anchor is the responsibility of backfill.
 - query the source for a page where `updated_at > page_begin`. If a partition strategy is defined, request pages per partition key.
 - ingest the page(s) into the destination.
 - update the checkpoint table with the new timestamps for that pipeline (and partition key, if applicable).
@@ -93,7 +94,7 @@ when the user executes byte-flow in incremental mode, the flow will:
 
 when the user executes byte-flow in backfill mode, the flow will:
 
-- identify the time ranges and partitions that need to be filled by consulting the checkpoint table and `sync_from`.
+- identify the time ranges and partitions that need to be filled by consulting the checkpoint table and `sync_from`. If no backfill checkpoint exists, backfill starts at `sync_from`.
 - request the corresponding pages from the source, segmented by partition if applicable.
 - ingest the pages into the destination.
 - update the checkpoint table with the backfilled ranges.

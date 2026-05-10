@@ -17,7 +17,21 @@ SEED_ROWS = [
 ]
 
 
-def test_chocolate_factory_incremental_update():
+SELECT_ALL = (
+    "SELECT order_id, customer_id, ordered_date, amount, "
+    "updated_at, created_at FROM orders ORDER BY order_id"
+)
+
+
+def _read_warehouse_orders():
+    conn = sqlite3.connect(WAREHOUSE_DB)
+    try:
+        return conn.execute(SELECT_ALL).fetchall()
+    finally:
+        conn.close()
+
+
+def test_chocolate_factory_incremental_then_backfill():
     for path in SQLITE_FILES:
         path.unlink(missing_ok=True)
 
@@ -46,13 +60,8 @@ def test_chocolate_factory_incremental_update():
     runner = Runner(config_dir=CONFIG_DIR)
     runner.run(pipeline="orders", mode="incremental")
 
-    conn = sqlite3.connect(WAREHOUSE_DB)
-    try:
-        rows = conn.execute(
-            "SELECT order_id, customer_id, ordered_date, amount, "
-            "updated_at, created_at FROM orders ORDER BY order_id"
-        ).fetchall()
-    finally:
-        conn.close()
+    assert _read_warehouse_orders() == []
 
-    assert rows == SEED_ROWS
+    runner.run(pipeline="orders", mode="backfill", incremental_has_started=True)
+
+    assert _read_warehouse_orders() == [SEED_ROWS[1]]

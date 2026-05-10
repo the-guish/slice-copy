@@ -45,7 +45,7 @@ class Runner:
         incremental_has_started: bool = False,
     ) -> Optional[Checkpoint]:
         config = self._load_config(pipeline)
-        source = self._build_source(config["source"])
+        source = self._build_source(config)
         destination = self._build_destination(config)
         engine = SyncEngine(
             source=source,
@@ -72,12 +72,16 @@ class Runner:
             raise ValueError(f"pipeline config {path} must be a mapping")
         return data
 
-    def _build_source(self, source_config: Dict[str, Any]) -> Source:
-        kwargs = dict(source_config)
+    def _build_source(self, config: Dict[str, Any]) -> Source:
+        kwargs = dict(config["source"])
         connector = kwargs.pop("connector", None)
         if connector is None:
             raise ValueError("source.connector is required")
         kwargs.pop("sync_from", None)
+        if "partition_strategy" in config:
+            kwargs.setdefault(
+                "partition_field", config["partition_strategy"]["partition_field"]
+            )
         cls = SOURCE_REGISTRY.get(connector)
         if cls is None:
             raise ValueError(f"unknown source connector: {connector!r}")
@@ -106,7 +110,7 @@ class Runner:
         if "partition_strategy" in config:
             ps = config["partition_strategy"]
             partition_strategy = PartitionStrategy(
-                partition_key=ps["partition_key"],
+                partition_field=ps["partition_field"],
                 partition_resolution=str(ps["partition_resolution"]),
             )
         return PipelineConfig(
