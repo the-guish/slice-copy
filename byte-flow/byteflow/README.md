@@ -1,0 +1,162 @@
+# byteflow-core
+
+Lightweight Extract & Load engine for replicating data between sources and destinations with checkpoint-based state tracking.
+
+## Install
+
+```bash
+pip install byteflow-core
+```
+
+## Quick Start
+
+```python
+from pathlib import Path
+from byteflow.core.execution.execution import setup_engine
+
+engine = setup_engine(
+    config_dir=Path("pipelines/"),
+    pipeline="orders",
+    state_store_provider_key="sqlite",
+    state_store_config={"db_path": "/tmp/byteflow_state.db"},
+)
+
+engine.run_incremental()
+engine.run_backfill()
+```
+
+### Pipeline YAML
+
+```yaml
+# pipelines/orders.yaml
+source:
+  connector: sqlite
+  db_path: /var/data/source.db
+
+destination:
+  connector: sqlite
+  db_path: /var/data/warehouse.db
+
+resource: orders
+
+replication_strategy:
+  primary_key:
+    - order_id
+  seek_from: 2024-01-01T00:00:00
+  update_key: updated_at
+  # Optional: enables partitioned backfill
+  seek_key: created_at
+  seek_time_span: daily  # hourly | daily | monthly | integer bucket size
+```
+
+## Replication Modes
+
+byteflow-core provides two complementary modes that work together to deliver both low-latency updates and full historical coverage.
+
+### Incremental
+
+```python
+engine.run_incremental()
+```
+
+Captures new and updated records since the last run.
+
+- On the **first call**, records a checkpoint at the current time (no data moved). This anchors the timeline.
+- On **subsequent calls**, fetches records where `update_key` falls within `(last_checkpoint, now]` and writes them to the destination.
+- Idempotent: if called again with no time advancement, returns the existing checkpoint without side effects.
+
+### Backfill
+
+```python
+engine.run_backfill()
+```
+
+Fills in historical data from `seek_from` forward, one partition at a time.
+
+- **Requires** an existing incremental checkpoint — backfill always trails behind incremental to guarantee no gaps.
+- Supports two strategies:
+  - **Unpartitioned** (no `seek_key`): reads the full historical range `[seek_from, projected_end)` in one page.
+  - **Partitioned** (`seek_key` + `seek_time_span`): advances one time/integer bucket per invocation (e.g., one day at a time), enabling safe restarts and bounded memory usage.
+- Each completed partition persists its own checkpoint, so work is never repeated.
+
+### Designed to Run Together
+
+The typical pattern is:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  seek_from          backfill cursor →       now              │
+│  ├──────────────────────┤                    │              │
+│        backfill range        incremental ──→ │              │
+└─────────────────────────────────────────────────────────────┘
+```
+
+1. `run_incremental()` — keeps the destination up to date from its anchor point forward.
+2. `run_backfill()` — progressively fills the historical window one partition at a time until it catches up to the incremental anchor.
+
+This split means you can schedule incremental at high frequency (every few minutes) while backfill runs at a slower cadence, and the two never conflict.
+
+## Guarantees
+
+| Property | Description |
+|----------|-------------|
+| **At-least-once delivery** | Records may be delivered more than once on crash/retry. Destinations must handle upserts on primary key. |
+| **Checkpoint-based progress** | State is durably stored after each successful page write. Resuming after failure replays only the current partition. |
+| **No data gaps** | Backfill cannot start before incremental establishes its anchor. The projected end boundary ensures full coverage. |
+| **Bounded pages** | Partitioned backfill processes one time bucket per call, keeping memory and transaction sizes predictable. |
+| **Schema validation** | Source schema is validated against the destination before any data transfer. Incompatible schemas fail fast. |
+
+## Use in Airflow
+
+```python
+from airflow.decorators import task
+from pathlib import Path
+from byteflow.core.execution.execution import setup_engine
+
+@task
+def sync_orders():
+    engine = setup_engine(
+        config_dir=Path("/opt/airflow/pipelines"),
+        pipeline="orders",
+        state_store_provider_key="sqlite",
+        state_store_config={"db_path": "/opt/airflow/state/byteflow.db"},
+    )
+    engine.run_incremental()  # or backfill
+```
+
+No Airflow-specific adapters needed. The engine is a plain Python object — call it from tasks, scripts, lambdas, or anywhere else.
+
+## Architecture
+
+```
+byteflow-core (this package)
+├── contracts    — Source, Destination, StateStore, AuthManager interfaces
+├── engine       — ReplicationEngine (incremental + backfill logic)
+├── execution    — setup_engine() entry point, YAML config loading
+├── registry     — Plugin discovery via entry points
+└── providers    — Built-in: sqlite, local_json, httpjson_base
+
+```
+
+## Extending
+
+Implement `IntegrationProvider` and register via entry point:
+
+```toml
+# pyproject.toml
+[project.entry-points."byteflow.providers"]
+my_connector = "my_package.provider:MyProvider"
+```
+
+```python
+from byteflow.core.contracts.interfaces import IntegrationProvider, Source, Destination, StateStore
+
+class MyProvider(IntegrationProvider):
+    def new_source(self, config, auth_manager): ...
+    def new_destination(self, config, auth_manager): ...
+    def get_state_store(self, config, auth_manager): ...
+```
+
+## License
+
+MIT
