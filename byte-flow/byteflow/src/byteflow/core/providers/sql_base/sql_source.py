@@ -21,9 +21,7 @@ class SQLSource(Source):
         exclude_fields: Optional[List[str]] = None,
     ) -> None:
         if include_fields and exclude_fields:
-            raise ValueError(
-                "include_fields and exclude_fields are mutually exclusive"
-            )
+            raise ValueError("include_fields and exclude_fields are mutually exclusive")
         self._resource = resource
         self._table = table
         self._update_key = update_key
@@ -49,8 +47,7 @@ class SQLSource(Source):
             return page
         allowed = set(self._resolve_columns().keys())
         records = [
-            {k: v for k, v in r.items() if k in allowed}
-            for r in page.to_records()
+            {k: v for k, v in r.items() if k in allowed} for r in page.to_records()
         ]
         return RecordsPage(records)
 
@@ -60,9 +57,7 @@ class SQLSource(Source):
         try:
             self._resource.execute(f"SELECT * FROM {self._table} LIMIT 1", [])
         except Exception as e:
-            raise ValueError(
-                f"table {self._table!r} does not exist"
-            ) from e
+            raise ValueError(f"table {self._table!r} does not exist") from e
         all_columns = self._resource.introspect_fields(self._table)
         if not all_columns:
             raise ValueError(f"table {self._table!r} has no columns")

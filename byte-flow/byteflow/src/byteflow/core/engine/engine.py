@@ -15,7 +15,6 @@ from byteflow.core.contracts.types import (
 )
 from byteflow.core.contracts.exceptions import UnsupportedSchemaException
 
-
 _DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}
 
 
@@ -111,7 +110,9 @@ class ReplicationEngine:
         dry_run: bool,
     ) -> Optional[Checkpoint]:
         page_begin = (
-            last_checkpoint.page_end if last_checkpoint else self._config.replication_strategy.seek_from
+            last_checkpoint.page_end
+            if last_checkpoint
+            else self._config.replication_strategy.seek_from
         )
         page_end = self._project_end()
         if page_begin >= page_end:
@@ -137,7 +138,9 @@ class ReplicationEngine:
         if partition is None:
             return last_checkpoint
         page = self._source.get_page(
-            self._config.replication_strategy.seek_from, self._project_end(), partition=partition
+            self._config.replication_strategy.seek_from,
+            self._project_end(),
+            partition=partition,
         )
         if dry_run:
             return last_checkpoint
@@ -163,9 +166,7 @@ class ReplicationEngine:
         schema = self._source.get_schema()
         field_type = schema.fields.get(strategy.seek_key)
         if field_type is None:
-            raise ValueError(
-                f"seek_key '{strategy.seek_key}' not in source schema"
-            )
+            raise ValueError(f"seek_key '{strategy.seek_key}' not in source schema")
         if field_type is FieldType.INT:
             return self._next_int_partition(strategy, last_checkpoint)
         if field_type is FieldType.STR:
@@ -173,8 +174,7 @@ class ReplicationEngine:
                 "string-prefix partition enumeration is not implemented in v1"
             )
         raise ValueError(
-            f"seek_key '{strategy.seek_key}' has unsupported "
-            f"type {field_type!r}"
+            f"seek_key '{strategy.seek_key}' has unsupported " f"type {field_type!r}"
         )
 
     def _next_date_partition(
@@ -183,7 +183,9 @@ class ReplicationEngine:
         last_checkpoint: Optional[Checkpoint],
     ) -> Optional[PartitionRange]:
         begin = (
-            last_checkpoint.page_end if last_checkpoint else self._config.replication_strategy.seek_from
+            last_checkpoint.page_end
+            if last_checkpoint
+            else self._config.replication_strategy.seek_from
         )
         if begin >= self._project_end():
             return None
@@ -242,10 +244,18 @@ def _advance_date(begin: datetime, resolution: str) -> datetime:
         return begin + timedelta(days=1)
     if resolution == "monthly":
         if begin.month == 12:
-            return begin.replace(year=begin.year + 1, month=1, day=1,
-                                 hour=0, minute=0, second=0, microsecond=0)
-        return begin.replace(month=begin.month + 1, day=1,
-                             hour=0, minute=0, second=0, microsecond=0)
+            return begin.replace(
+                year=begin.year + 1,
+                month=1,
+                day=1,
+                hour=0,
+                minute=0,
+                second=0,
+                microsecond=0,
+            )
+        return begin.replace(
+            month=begin.month + 1, day=1, hour=0, minute=0, second=0, microsecond=0
+        )
     raise ValueError(f"unknown date seek_time_span: {resolution!r}")
 
 

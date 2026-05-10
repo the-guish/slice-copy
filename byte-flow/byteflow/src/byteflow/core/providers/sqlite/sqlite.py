@@ -16,7 +16,6 @@ from byteflow.core.contracts.interfaces import (
 from byteflow.core.contracts.types import FieldType, PipelineConfig, Schema
 from byteflow.core.providers.sql_base.sql_state_store import StateStoreSQL
 
-
 _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
     "INTEGER": FieldType.INT,
     "INT": FieldType.INT,
@@ -70,12 +69,9 @@ class SQLiteResource(SQLResource):
             columns[name] = field_type
         return columns
 
-    def prepare(
-        self, table: str, schema: Schema, primary_key: List[str]
-    ) -> None:
+    def prepare(self, table: str, schema: Schema, primary_key: List[str]) -> None:
         col_defs = [
-            f"{name} {_FIELDTYPE_TO_SQLITE[ft]}"
-            for name, ft in schema.fields.items()
+            f"{name} {_FIELDTYPE_TO_SQLITE[ft]}" for name, ft in schema.fields.items()
         ]
         pk_csv = ", ".join(primary_key)
         cols_sql = ", ".join(col_defs)
@@ -129,8 +125,6 @@ class SQLiteIntegrationProvider(IntegrationProvider):
             update_key=rs.update_key,
         )
 
-    def get_state_store(
-        self, auth_manager: AuthManager | None
-    ) -> StateStore:
+    def get_state_store(self, auth_manager: AuthManager | None) -> StateStore:
         resource = SQLiteResource(db_path=auth_manager.db_path)
         return StateStoreSQL(resource=resource)

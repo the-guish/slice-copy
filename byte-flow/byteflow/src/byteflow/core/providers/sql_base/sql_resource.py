@@ -19,28 +19,21 @@ class SQLResource(Resource):
 
     @property
     @abstractmethod
-    def param_marker(self) -> str:
-        ...
+    def param_marker(self) -> str: ...
 
     @abstractmethod
-    def connect(self) -> Any:
-        ...
+    def connect(self) -> Any: ...
 
     @abstractmethod
-    def introspect_fields(self, table: str) -> Dict[str, FieldType]:
-        ...
+    def introspect_fields(self, table: str) -> Dict[str, FieldType]: ...
 
     @abstractmethod
-    def prepare(
-        self, table: str, schema: Schema, primary_key: List[str]
-    ) -> None:
-        ...
+    def prepare(self, table: str, schema: Schema, primary_key: List[str]) -> None: ...
 
     @abstractmethod
     def build_upsert_sql(
         self, table: str, columns: List[str], primary_key: List[str]
-    ) -> str:
-        ...
+    ) -> str: ...
 
     # ---- concrete DB-API 2.0 helpers --------------------------------------
 
@@ -115,9 +108,6 @@ class SQLResource(Resource):
             where.append(f"{partition.field} >= {p}")
             where.append(f"{partition.field} < {p}")
             params.extend([partition.begin, partition.end])
-        query = (
-            f"SELECT {col_list} FROM {table} "
-            f"WHERE {' AND '.join(where)}"
-        )
+        query = f"SELECT {col_list} FROM {table} " f"WHERE {' AND '.join(where)}"
         rows = self.execute(query, params)
         return RecordsPage([dict(zip(columns, row)) for row in rows])

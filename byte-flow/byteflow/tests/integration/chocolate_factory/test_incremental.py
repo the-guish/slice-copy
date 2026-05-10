@@ -13,7 +13,6 @@ from byteflow.core.execution.execution import (
 )
 from byteflow.core.registry.registry import load_providers
 
-
 CONFIG_DIR = Path(__file__).parent / "config"
 SOURCE_DB = Path("/tmp/chocolate_factory_source.db")
 WAREHOUSE_DB = Path("/tmp/chocolate_factory_warehouse.db")
@@ -92,7 +91,9 @@ def test_chocolate_factory_incremental_then_backfill():
     load_providers()
     config = _load_config(CONFIG_DIR, "orders")
     pipeline_config = _build_pipeline_config("orders", config)
-    incremental_then_backfill(pipeline_config, "sqlite", SimpleNamespace(db_path=str(STATE_DB)))
+    incremental_then_backfill(
+        pipeline_config, "sqlite", SimpleNamespace(db_path=str(STATE_DB))
+    )
 
 
 def test_chocolate_factory_json():
@@ -102,20 +103,25 @@ def test_chocolate_factory_json():
     load_providers()
     config = _load_config(CONFIG_DIR, "orders")
     pipeline_config = _build_pipeline_config("orders", config)
-    pipeline_config.source["connector"]="local_json"
-    pipeline_config.source["data_dir"]=str(SOURCE_JSON_DIR)
-    pipeline_config.destination["connector"]="local_json"
-    pipeline_config.destination["data_dir"]=str(WAREHOUSE_JSON_DIR)
-    incremental_then_backfill(pipeline_config, "local_json", SimpleNamespace(data_dir=str(JSON_STATE_DIR)))
+    pipeline_config.source["connector"] = "local_json"
+    pipeline_config.source["data_dir"] = str(SOURCE_JSON_DIR)
+    pipeline_config.destination["connector"] = "local_json"
+    pipeline_config.destination["data_dir"] = str(WAREHOUSE_JSON_DIR)
+    incremental_then_backfill(
+        pipeline_config, "local_json", SimpleNamespace(data_dir=str(JSON_STATE_DIR))
+    )
 
-def incremental_then_backfill(pipeline_config: PipelineConfig, state_store_provider_key, state_store_auth_manager):
+
+def incremental_then_backfill(
+    pipeline_config: PipelineConfig, state_store_provider_key, state_store_auth_manager
+):
     engine = _setup_from_config(
         pipeline_config,
         state_store_provider_key=state_store_provider_key,
-        state_store_auth_manager=state_store_auth_manager
+        state_store_auth_manager=state_store_auth_manager,
     )
 
-    destination: Destination = engine._destination # type: ignore
+    destination: Destination = engine._destination  # type: ignore
     assert isinstance(destination, Destination)
     src_resource: Resource = engine._source._resource  # type: ignore
     assert isinstance(src_resource, Resource)

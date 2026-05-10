@@ -39,9 +39,7 @@ def _setup_from_config(
     destination_auth_manager: Optional[AuthManager] = None,
     state_store_auth_manager: Optional[AuthManager] = None,
 ) -> ReplicationEngine:
-    source_provider = registry.get_provider(
-        pipeline_config.source["connector"]
-    )
+    source_provider = registry.get_provider(pipeline_config.source["connector"])
     destination_provider = registry.get_provider(
         pipeline_config.destination["connector"]
     )
@@ -50,9 +48,7 @@ def _setup_from_config(
     destination = destination_provider.new_destination(
         pipeline_config, destination_auth_manager
     )
-    state_store = state_store_provider.get_state_store(
-        state_store_auth_manager
-    )
+    state_store = state_store_provider.get_state_store(state_store_auth_manager)
     return ReplicationEngine(
         source=source,
         destination=destination,
@@ -72,9 +68,7 @@ def _load_config(config_dir: Path, pipeline: str) -> Dict[str, Any]:
     return data
 
 
-def _build_pipeline_config(
-    pipeline: str, config: Dict[str, Any]
-) -> PipelineConfig:
+def _build_pipeline_config(pipeline: str, config: Dict[str, Any]) -> PipelineConfig:
     rs = config["replication_strategy"]
     seek_from = rs["seek_from"]
     if isinstance(seek_from, str):
@@ -85,9 +79,7 @@ def _build_pipeline_config(
         seek_from=seek_from,
         update_key=rs.get("update_key", "updated_at"),
         seek_key=rs.get("seek_key"),
-        seek_time_span=(
-            str(seek_time_span) if seek_time_span is not None else None
-        ),
+        seek_time_span=(str(seek_time_span) if seek_time_span is not None else None),
     )
     return PipelineConfig(
         pipeline_id=pipeline,

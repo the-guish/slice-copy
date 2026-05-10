@@ -7,7 +7,6 @@ from byteflow.core.providers.sql_base.sql_resource import SQLResource
 from byteflow.core.contracts.interfaces import StateStore
 from byteflow.core.contracts.types import Checkpoint, FieldType, Schema
 
-
 _TABLE = "byteflow_checkpoints"
 _COLUMNS = ["pipeline_id", "mode", "page_end", "seek_key_value", "updated_at"]
 _PK = ["pipeline_id", "mode"]

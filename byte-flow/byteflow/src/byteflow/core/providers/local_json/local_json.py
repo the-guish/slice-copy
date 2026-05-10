@@ -24,7 +24,6 @@ from byteflow.core.contracts.types import (
     SchemaValidationResult,
 )
 
-
 _PYTYPE_TO_FIELDTYPE: List[tuple] = [
     (bool, FieldType.INT),
     (int, FieldType.INT),
@@ -103,9 +102,7 @@ class LocalJsonResource(Resource):
         sample = records[0]
         return {k: _infer_field_type(v) for k, v in sample.items()}
 
-    def prepare(
-        self, table: str, schema: Schema, primary_key: List[str]
-    ) -> None:
+    def prepare(self, table: str, schema: Schema, primary_key: List[str]) -> None:
         self._table_dir(table).mkdir(parents=True, exist_ok=True)
 
     def upsert(
@@ -133,9 +130,7 @@ class LocalJsonResource(Resource):
     ) -> Page:
         records = _read_records(self._table_dir(table))
         return RecordsPage(
-            _filter_records(
-                records, update_key, page_begin, page_end, partition
-            )
+            _filter_records(records, update_key, page_begin, page_end, partition)
         )
 
     def _table_dir(self, table: str) -> Path:
@@ -159,9 +154,7 @@ class LocalJsonSource(Source):
     def get_schema(self) -> Schema:
         columns = self._resource.introspect_fields(self._table)
         if not columns:
-            raise ValueError(
-                f"resource {self._table!r} has no records"
-            )
+            raise ValueError(f"resource {self._table!r} has no records")
         if self._update_key not in columns:
             raise ValueError(
                 f"cursor field {self._update_key!r} not present in "
@@ -210,8 +203,7 @@ class LocalJsonDestination(Destination):
             return SchemaValidationResult(
                 valid=False,
                 message=(
-                    f"primary key columns {missing} not present in "
-                    "source schema"
+                    f"primary key columns {missing} not present in " "source schema"
                 ),
             )
         return SchemaValidationResult(valid=True)
@@ -239,9 +231,7 @@ class LocalJsonStateStore(StateStore):
         self._dir = Path(data_dir) / "_checkpoints"
         self._dir.mkdir(parents=True, exist_ok=True)
 
-    def get_checkpoint(
-        self, pipeline_id: str, mode: str
-    ) -> Optional[Checkpoint]:
+    def get_checkpoint(self, pipeline_id: str, mode: str) -> Optional[Checkpoint]:
         path = self._path(pipeline_id, mode)
         if not path.is_file():
             return None
@@ -294,9 +284,7 @@ class LocalJsonIntegrationProvider(IntegrationProvider):
         self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Destination:
         rs = config.replication_strategy
-        resource = LocalJsonResource(
-            data_dir=Path(config.destination["data_dir"])
-        )
+        resource = LocalJsonResource(data_dir=Path(config.destination["data_dir"]))
         return LocalJsonDestination(
             resource=resource,
             table=config.resource,
@@ -304,7 +292,5 @@ class LocalJsonIntegrationProvider(IntegrationProvider):
             update_key=rs.update_key,
         )
 
-    def get_state_store(
-        self, auth_manager: AuthManager | None
-    ) -> StateStore:
+    def get_state_store(self, auth_manager: AuthManager | None) -> StateStore:
         return LocalJsonStateStore(data_dir=Path(auth_manager.data_dir))

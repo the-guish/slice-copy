@@ -18,8 +18,7 @@ from byteflow.core.contracts.types import (
 
 class Page(ABC):
     @abstractmethod
-    def supported_formats(self) -> set[Format]:
-        ...
+    def supported_formats(self) -> set[Format]: ...
 
     @abstractmethod
     def to_records(self) -> list[dict[str, Any]]:
@@ -33,14 +32,10 @@ class Resource(ABC):
     """
 
     @abstractmethod
-    def introspect_fields(self, table: str) -> Dict[str, FieldType]:
-        ...
+    def introspect_fields(self, table: str) -> Dict[str, FieldType]: ...
 
     @abstractmethod
-    def prepare(
-        self, table: str, schema: Schema, primary_key: List[str]
-    ) -> None:
-        ...
+    def prepare(self, table: str, schema: Schema, primary_key: List[str]) -> None: ...
 
     @abstractmethod
     def upsert(
@@ -48,8 +43,7 @@ class Resource(ABC):
         table: str,
         records: List[Dict[str, Any]],
         primary_key: List[str],
-    ) -> None:
-        ...
+    ) -> None: ...
 
     @abstractmethod
     def read(
@@ -59,14 +53,12 @@ class Resource(ABC):
         page_end: datetime,
         partition: PartitionRange | None,
         update_key: str,
-    ) -> Page:
-        ...
+    ) -> Page: ...
 
 
 class Source(ABC):
     @abstractmethod
-    def get_schema(self) -> Schema:
-        ...
+    def get_schema(self) -> Schema: ...
 
     @abstractmethod
     def get_page(
@@ -88,8 +80,7 @@ class Destination(ABC):
         ...
 
     @abstractmethod
-    def validate_schema(self, schema: Schema) -> SchemaValidationResult:
-        ...
+    def validate_schema(self, schema: Schema) -> SchemaValidationResult: ...
 
     @abstractmethod
     def get_page(
@@ -107,18 +98,15 @@ class Destination(ABC):
         self,
         page: Page,
         partition: PartitionRange | None,
-    ) -> None:
-        ...
+    ) -> None: ...
 
 
 class StateStore(ABC):
     @abstractmethod
-    def get_checkpoint(self, pipeline_id: str, mode: str) -> Checkpoint | None:
-        ...
+    def get_checkpoint(self, pipeline_id: str, mode: str) -> Checkpoint | None: ...
 
     @abstractmethod
-    def set_checkpoint(self, checkpoint: Checkpoint) -> None:
-        ...
+    def set_checkpoint(self, checkpoint: Checkpoint) -> None: ...
 
 
 class AuthManager(ABC):
@@ -127,31 +115,24 @@ class AuthManager(ABC):
 
 class SQLAuthManager(AuthManager):
     @abstractmethod
-    def get_connection(self) -> Any:
-        ...
+    def get_connection(self) -> Any: ...
 
 
 class HTTPAuthManager(AuthManager):
     @abstractmethod
-    def get_auth_headers(self) -> dict[str, str]:
-        ...
+    def get_auth_headers(self) -> dict[str, str]: ...
 
 
 class IntegrationProvider(ABC):
     @abstractmethod
     def new_source(
         self, config: PipelineConfig, auth_manager: AuthManager | None
-    ) -> Source:
-        ...
+    ) -> Source: ...
 
     @abstractmethod
     def new_destination(
         self, config: PipelineConfig, auth_manager: AuthManager | None
-    ) -> Destination:
-        ...
+    ) -> Destination: ...
 
     @abstractmethod
-    def get_state_store(
-        self, auth_manager: AuthManager | None
-    ) -> StateStore:
-        ...
+    def get_state_store(self, auth_manager: AuthManager | None) -> StateStore: ...
