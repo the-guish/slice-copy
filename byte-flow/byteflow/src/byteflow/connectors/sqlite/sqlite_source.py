@@ -33,12 +33,14 @@ class SQLiteSource(SQLSource):
         db_path: str,
         stream: str,
         updated_timestamp_field: str = "updated_at",
+        partition_field: Optional[str] = None,
         include_fields: Optional[List[str]] = None,
         exclude_fields: Optional[List[str]] = None,
     ) -> None:
         super().__init__(
             stream=stream,
             updated_timestamp_field=updated_timestamp_field,
+            partition_field=partition_field,
             include_fields=include_fields,
             exclude_fields=exclude_fields,
         )

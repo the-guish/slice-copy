@@ -26,6 +26,7 @@ class SQLSource(Source):
         self,
         stream: str,
         updated_timestamp_field: str = "updated_at",
+        partition_field: Optional[str] = None,
         include_fields: Optional[List[str]] = None,
         exclude_fields: Optional[List[str]] = None,
     ) -> None:
@@ -35,6 +36,7 @@ class SQLSource(Source):
             )
         self._stream = stream
         self._updated_timestamp_field = updated_timestamp_field
+        self._partition_field = partition_field
         self._include_fields = include_fields
         self._exclude_fields = exclude_fields
 
@@ -51,7 +53,7 @@ class SQLSource(Source):
     # ---- Source contract ---------------------------------------------------
 
     def get_schema(self) -> Schema:
-        return Schema(fields=self._effective_columns())
+        return Schema(fields=self._resolve_columns())
 
     def get_page(
         self,
@@ -59,7 +61,7 @@ class SQLSource(Source):
         page_end: datetime,
         partition: Optional[PartitionRange],
     ) -> Page:
-        columns = list(self._effective_columns().keys())
+        columns = list(self._resolve_columns().keys())
         query, params = self._build_select(columns, page_begin, page_end, partition)
         rows = self._execute(query, params)
         records = [dict(zip(columns, row)) for row in rows]
@@ -67,9 +69,33 @@ class SQLSource(Source):
 
     # ---- internals ---------------------------------------------------------
 
-    def _effective_columns(self) -> Dict[str, FieldType]:
+    def _resolve_columns(self) -> Dict[str, FieldType]:
+        try:
+            self._execute(f"SELECT * FROM {self._stream} LIMIT 1", [])
+        except Exception as e:
+            raise ValueError(
+                f"table {self._stream!r} does not exist"
+            ) from e
         all_columns = self._introspect_columns()
+        if not all_columns:
+            raise ValueError(f"table {self._stream!r} has no columns")
+        if self._updated_timestamp_field not in all_columns:
+            raise ValueError(
+                f"cursor field {self._updated_timestamp_field!r} "
+                f"does not exist in table {self._stream!r}"
+            )
+        if self._partition_field is not None and self._partition_field not in all_columns:
+            raise ValueError(
+                f"partition key {self._partition_field!r} "
+                f"does not exist in table {self._stream!r}"
+            )
         if self._include_fields:
+            missing = [f for f in self._include_fields if f not in all_columns]
+            if missing:
+                raise ValueError(
+                    f"include_fields {missing!r} "
+                    f"do not exist in table {self._stream!r}"
+                )
             allowed = set(self._include_fields)
             return {k: v for k, v in all_columns.items() if k in allowed}
         if self._exclude_fields:
@@ -91,8 +117,8 @@ class SQLSource(Source):
         ]
         params: List[Any] = [page_begin, page_end]
         if partition is not None:
-            where.append(f"{partition.field} >= {self._PARAM}")
-            where.append(f"{partition.field} < {self._PARAM}")
+            where.append(f"{self._partition_field} >= {self._PARAM}")
+            where.append(f"{self._partition_field} < {self._PARAM}")
             params.extend([partition.begin, partition.end])
         query = (
             f"SELECT {col_list} FROM {self._stream} "
