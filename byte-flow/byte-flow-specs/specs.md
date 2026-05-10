@@ -75,7 +75,7 @@ For each partition, byte-flow computes a range on the partition key field and pa
 
 ### partition keys
 
-byte-flow handles partition keys of type string, integer, or date. Sources and destinations must declare whether they support partition keys. A source that supports partitions must be able to return a page per partition key. A destination that supports partitions must be able to ingest a page associated with a partition key. Some sources and destinations may not support partitions — that is valid. If a pipeline is defined with a partition strategy but either the source or destination does not support it, byte-flow will reject the pipeline definition.
+byte-flow handles partition keys of type string, integer, or date. Partitioning is a core capability of the framework: any queryable field can be a partition key. Sources must be able to return a page filtered to a partition range, and destinations must be able to ingest a page associated with a partition value. There is no opt-out — connectors that cannot honour these contracts are not valid byte-flow connectors.
 
 The typical and preferred partition key is creation date.
 

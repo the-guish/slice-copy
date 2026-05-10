@@ -33,9 +33,6 @@ A source must implement the following abstract methods:
   the source handles pagination internally and returns a single `Page`.
   `PartitionRange` contains: `field: str`, `begin`, `end`, `key_value: str`.
 
-- **`supports_partitions() -> bool`**
-  Declare whether this source can filter by partition key.
-
 ### Destination interface
 
 A destination must implement the following abstract methods:
@@ -52,9 +49,6 @@ A destination must implement the following abstract methods:
   data with that partition. Write semantics (upsert, append, etc.)
   are an implementation detail of each destination.
 
-- **`supports_partitions() -> bool`**
-  Declare whether this destination can handle partition-scoped writes.
-
 ### Configuration and construction
 
 Both source and destination receive all configuration — connector type, stream, credentials, connection parameters — at construction time via dependency injection. The abstract interface methods deal only with data flow and schema operations; no method accepts raw configuration.
@@ -69,7 +63,7 @@ This is consistent with the architecture principle of relying on proper abstract
 
 ## Consequences
 
-- Connector authors implement exactly three methods per connector type — the minimum needed for byte-flow to orchestrate runs.
+- Connector authors implement exactly two methods per connector type — the minimum needed for byte-flow to orchestrate runs.
 - The `Page` return type ties directly to ADR-001, and the `Schema`/`ValidationResult` types tie to ADR-002, keeping the contract cohesive.
-- `supports_partitions` allows byte-flow to validate pipeline definitions at parse time: if the pipeline declares a partition strategy but either connector returns `False`, the pipeline is rejected.
+- Partition support is a non-negotiable capability of every connector: any queryable field can be a partition key, so there is no opt-out flag and no parse-time rejection path. Connectors that cannot satisfy a partition range simply are not valid byte-flow connectors.
 - The interface is narrow enough that adding optional capabilities later (e.g. bulk-load hints, connection pooling) can be done via mixins or protocol extensions without breaking existing connectors.

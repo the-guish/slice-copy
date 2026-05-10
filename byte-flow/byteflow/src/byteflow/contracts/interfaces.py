@@ -39,10 +39,6 @@ class Source(ABC):
         # partition is provided, also filter by the partition key range.
         ...
 
-    @abstractmethod
-    def supports_partitions(self) -> bool:
-        ...
-
 
 class Destination(ABC):
     @abstractmethod
@@ -55,8 +51,4 @@ class Destination(ABC):
         page: Page,
         partition: PartitionRange | None,
     ) -> None:
-        ...
-
-    @abstractmethod
-    def supports_partitions(self) -> bool:
         ...
