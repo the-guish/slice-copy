@@ -6,17 +6,20 @@ from byteflow.connectors.sql_base.sql_backend import SQLBackend
 from byteflow.connectors.sql_base.sql_destination import SQLDestination
 from byteflow.connectors.sql_base.sql_source import SQLSource
 from byteflow.connectors.sqlite.sqlite_backend import SQLiteBackend
+from byteflow.contracts.interfaces import StateStore
 from byteflow.contracts.types import FieldType, Schema
 from byteflow.engine.sync_engine import (
     PartitionStrategy,
     PipelineConfig,
     SyncEngine,
 )
+from byteflow.state.sql_state_store import StateStoreSQL
 
 
 SOURCE_DB = Path("/tmp/chocolate_factory_source.db")
 WAREHOUSE_DB = Path("/tmp/chocolate_factory_warehouse.db")
-SQLITE_FILES = [SOURCE_DB, WAREHOUSE_DB]
+STATE_DB = Path("/tmp/chocolate_factory_state.db")
+SQLITE_FILES = [SOURCE_DB, WAREHOUSE_DB, STATE_DB]
 
 ORDERS_SCHEMA = Schema(
     fields={
@@ -86,6 +89,7 @@ def incremental_then_backfill(
     destination: SQLDestination,
     src_backend: SQLBackend,
     wh_backend: SQLBackend,
+    state_store: StateStore,
 ) -> None:
     src_backend.create_table("orders", ORDERS_SCHEMA, ["order_id"])
     _insert(src_backend, SEED_RECORDS)
@@ -100,14 +104,17 @@ def incremental_then_backfill(
             partition_resolution="daily",
         ),
     )
-    engine = SyncEngine(source=source, destination=destination, config=config)
+    engine = SyncEngine(
+        source=source,
+        destination=destination,
+        config=config,
+        state_store=state_store,
+    )
 
-    incremental_cp = engine.run_incremental(last_checkpoint=None)
+    engine.run_incremental()
     assert _read_destination_sorted(destination) == []
 
-    backfill_cp = engine.run_backfill(
-        last_backfill_checkpoint=None, incremental_has_started=True
-    )
+    engine.run_backfill()
     assert _read_destination_sorted(destination) == [SEED_RECORDS[1], SEED_RECORDS[2]]
 
     now_str = datetime.utcnow().isoformat(" ", timespec="microseconds")
@@ -121,16 +128,14 @@ def incremental_then_backfill(
     }
     _insert(src_backend, [new_record])
 
-    backfill_cp = engine.run_backfill(
-        last_backfill_checkpoint=backfill_cp, incremental_has_started=True
-    )
+    engine.run_backfill()
     assert _read_destination_sorted(destination) == [
         SEED_RECORDS[1],
         SEED_RECORDS[2],
         SEED_RECORDS[3],
     ]
 
-    engine.run_incremental(last_checkpoint=incremental_cp)
+    engine.run_incremental()
     assert _read_destination_sorted(destination) == [
         SEED_RECORDS[1],
         SEED_RECORDS[2],
@@ -145,6 +150,7 @@ def test_chocolate_factory_incremental_then_backfill():
 
     src_backend = SQLiteBackend(db_path=str(SOURCE_DB))
     wh_backend = SQLiteBackend(db_path=str(WAREHOUSE_DB))
+    state_backend = SQLiteBackend(db_path=str(STATE_DB))
 
     source = SQLSource(
         backend=src_backend,
@@ -156,5 +162,8 @@ def test_chocolate_factory_incremental_then_backfill():
         stream="orders",
         primary_key=["order_id"],
     )
+    state_store = StateStoreSQL(backend=state_backend)
 
-    incremental_then_backfill(source, destination, src_backend, wh_backend)
+    incremental_then_backfill(
+        source, destination, src_backend, wh_backend, state_store
+    )

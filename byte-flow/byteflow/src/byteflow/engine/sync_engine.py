@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Callable, List, Optional
 
-from byteflow.contracts.interfaces import Destination, Source
+from byteflow.contracts.interfaces import Destination, Source, StateStore
 from byteflow.contracts.types import (
     Checkpoint,
     FieldType,
@@ -46,11 +46,13 @@ class SyncEngine:
         source: Source,
         destination: Destination,
         config: PipelineConfig,
+        state_store: StateStore,
         now_fn: Optional[Callable[[], datetime]] = None,
     ) -> None:
         self._source = source
         self._destination = destination
         self._config = config
+        self._state_store = state_store
         self._now_fn = now_fn or datetime.utcnow
 
     # ---- public API --------------------------------------------------------
@@ -64,21 +66,23 @@ class SyncEngine:
             )
         return schema
 
-    def run_incremental(
-        self,
-        last_checkpoint: Optional[Checkpoint],
-        dry_run: bool = False,
-    ) -> Optional[Checkpoint]:
+    def run_incremental(self, dry_run: bool = False) -> Optional[Checkpoint]:
         # TODO: only call prepare when there is no previous checkpoint records
         self._destination.prepare(self._source.get_schema())
         self.validate_schema()
         page_end = self._now_fn()
+        last_checkpoint = self._state_store.get_checkpoint(
+            self._config.pipeline_id, "incremental"
+        )
         if last_checkpoint is None:
-            return Checkpoint(
+            new_cp = Checkpoint(
                 pipeline_id=self._config.pipeline_id,
                 mode="incremental",
                 page_end=page_end,
             )
+            if not dry_run:
+                self._state_store.set_checkpoint(new_cp)
+            return new_cp
         page_begin = last_checkpoint.page_end
         if page_end <= page_begin:
             return last_checkpoint
@@ -86,29 +90,32 @@ class SyncEngine:
         if dry_run:
             return last_checkpoint
         self._destination.write_page(page, partition=None)
-        return Checkpoint(
+        new_cp = Checkpoint(
             pipeline_id=self._config.pipeline_id,
             mode="incremental",
             page_end=page_end,
         )
+        self._state_store.set_checkpoint(new_cp)
+        return new_cp
 
-    def run_backfill(
-        self,
-        last_backfill_checkpoint: Optional[Checkpoint],
-        incremental_has_started: bool,
-        dry_run: bool = False,
-    ) -> Optional[Checkpoint]:
+    def run_backfill(self, dry_run: bool = False) -> Optional[Checkpoint]:
         # Backfill must trail incremental so the projected upper bound is
         # always covered by an incremental run that fills the residual gap.
-        if not incremental_has_started:
+        incremental_cp = self._state_store.get_checkpoint(
+            self._config.pipeline_id, "incremental"
+        )
+        if incremental_cp is None:
             raise RuntimeError(
                 f"pipeline '{self._config.pipeline_id}' cannot start backfill "
                 "before incremental has produced its first checkpoint"
             )
         self.validate_schema()
+        last_checkpoint = self._state_store.get_checkpoint(
+            self._config.pipeline_id, "backfill"
+        )
         if self._config.partition_strategy is None:
-            return self._run_unpartitioned_backfill(last_backfill_checkpoint, dry_run)
-        return self._run_partitioned_backfill(last_backfill_checkpoint, dry_run)
+            return self._run_unpartitioned_backfill(last_checkpoint, dry_run)
+        return self._run_partitioned_backfill(last_checkpoint, dry_run)
 
     # ---- internals ---------------------------------------------------------
 
@@ -127,11 +134,13 @@ class SyncEngine:
         if dry_run:
             return last_checkpoint
         self._destination.write_page(page, partition=None)
-        return Checkpoint(
+        new_cp = Checkpoint(
             pipeline_id=self._config.pipeline_id,
             mode="backfill",
             page_end=page_end,
         )
+        self._state_store.set_checkpoint(new_cp)
+        return new_cp
 
     def _run_partitioned_backfill(
         self,
@@ -147,7 +156,9 @@ class SyncEngine:
         if dry_run:
             return last_checkpoint
         self._destination.write_page(page, partition=partition)
-        return self._checkpoint_for_partition(partition)
+        new_cp = self._checkpoint_for_partition(partition)
+        self._state_store.set_checkpoint(new_cp)
+        return new_cp
 
     def _project_end(self) -> datetime:
         # Project the upper bound to the next hour boundary so the union of

@@ -10,12 +10,14 @@ from byteflow.connectors.sql_base.sql_backend import SQLBackend
 from byteflow.connectors.sql_base.sql_destination import SQLDestination
 from byteflow.connectors.sql_base.sql_source import SQLSource
 from byteflow.connectors.sqlite.sqlite_backend import SQLiteBackend
+from byteflow.contracts.interfaces import StateStore
 from byteflow.contracts.types import Checkpoint
 from byteflow.engine.sync_engine import (
     PartitionStrategy,
     PipelineConfig,
     SyncEngine,
 )
+from byteflow.state.sql_state_store import StateStoreSQL
 
 
 BACKEND_REGISTRY: Dict[str, Type[SQLBackend]] = {
@@ -38,23 +40,22 @@ class Runner:
         self,
         pipeline: str,
         mode: str,
-        last_checkpoint: Optional[Checkpoint] = None,
-        incremental_has_started: bool = False,
+        dry_run: bool = False,
     ) -> Optional[Checkpoint]:
         config = self._load_config(pipeline)
         source = self._build_source(config)
         destination = self._build_destination(config)
+        state_store = self._build_state_store(config)
         engine = SyncEngine(
             source=source,
             destination=destination,
             config=self._build_pipeline_config(pipeline, config),
+            state_store=state_store,
         )
         if mode == "incremental":
-            return engine.run_incremental(last_checkpoint)
+            return engine.run_incremental(dry_run=dry_run)
         if mode == "backfill":
-            return engine.run_backfill(
-                last_checkpoint, incremental_has_started=incremental_has_started
-            )
+            return engine.run_backfill(dry_run=dry_run)
         raise ValueError(f"unknown run mode: {mode!r}")
 
     # ---- internals ---------------------------------------------------------
@@ -103,6 +104,14 @@ class Runner:
             config["source"].get("updated_timestamp_field", "updated_at"),
         )
         return SQLDestination(backend=backend, **dest_config)
+
+    def _build_state_store(self, config: Dict[str, Any]) -> StateStore:
+        dest_config = dict(config["destination"])
+        connector = dest_config.pop("connector", None)
+        if connector is None:
+            raise ValueError("destination.connector is required")
+        backend = self._build_backend(connector, dest_config)
+        return StateStoreSQL(backend=backend)
 
     def _build_pipeline_config(
         self, pipeline: str, config: Dict[str, Any]
