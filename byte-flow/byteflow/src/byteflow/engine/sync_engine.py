@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Callable, List, Optional
+from typing import Callable, Optional
 
 from byteflow.contracts.interfaces import Destination, Source, StateStore
 from byteflow.contracts.types import (
@@ -10,6 +9,7 @@ from byteflow.contracts.types import (
     FieldType,
     PartitionRange,
     PipelineConfig,
+    ReplicationStrategy,
     Schema,
     SchemaValidationResult,
 )
@@ -17,15 +17,6 @@ from byteflow.contracts.exceptions import UnsupportedSchemaException
 
 
 _DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}
-
-
-@dataclass(frozen=True)
-class ReplicationStrategy:
-    primary_key: List[str]
-    seek_from: datetime
-    update_key: str = "updated_at"
-    seek_key: Optional[str] = None
-    seek_time_span: Optional[str] = None
 
 
 class ReplicationEngine:

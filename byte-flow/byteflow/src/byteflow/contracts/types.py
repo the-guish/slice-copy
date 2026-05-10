@@ -3,10 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Dict, List
-
-if TYPE_CHECKING:
-    from byteflow.engine.sync_engine import ReplicationStrategy
+from typing import Any, Dict, List, Optional
 
 
 class Format(Enum):
@@ -48,6 +45,15 @@ class Checkpoint:
     page_end: datetime
     seek_key_value: str | None = None
     updated_at: datetime | None = None
+
+
+@dataclass(frozen=True)
+class ReplicationStrategy:
+    primary_key: List[str]
+    seek_from: datetime
+    update_key: str = "updated_at"
+    seek_key: Optional[str] = None
+    seek_time_span: Optional[str] = None
 
 
 @dataclass(frozen=True)
