@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from typing import Any, Dict, List
 
 from byteflow.providers.sql_base.sql_destination import SQLDestination
-from byteflow.contracts.types import FieldType, Schema
+from byteflow.contracts.types import FieldType, PipelineConfig, Schema
 from byteflow.execution.execution import (
     _build_pipeline_config,
     _load_config,
@@ -68,6 +68,12 @@ SEED_RECORDS: List[Dict[str, Any]] = [
 WIDE_BEGIN = datetime(1970, 1, 1)
 WIDE_END = datetime(9999, 12, 31)
 
+_SEED_BY_ID = {r["order_id"]: r for r in SEED_RECORDS}
+
+
+def seed_state(*order_ids: int) -> List[Dict[str, Any]]:
+    return [_SEED_BY_ID[oid] for oid in sorted(order_ids)]
+
 
 def _read_destination_sorted(destination: SQLDestination) -> List[Dict[str, Any]]:
     records = destination.get_page(WIDE_BEGIN, WIDE_END, None).to_records()
@@ -81,6 +87,21 @@ def test_chocolate_factory_incremental_then_backfill():
     load_providers()
     config = _load_config(CONFIG_DIR, "orders")
     pipeline_config = _build_pipeline_config("orders", config)
+    incremental_then_backfill(pipeline_config)
+
+
+def test_chocolate_factory_json():
+    for path in SQLITE_FILES:
+        path.unlink(missing_ok=True)
+
+    load_providers()
+    config = _load_config(CONFIG_DIR, "orders")
+    pipeline_config = _build_pipeline_config("orders", config)
+    pipeline_config.source["connector"]="local_json"
+    pipeline_config.destination["connector"]="local_json"
+    incremental_then_backfill(pipeline_config)
+
+def incremental_then_backfill(pipeline_config: PipelineConfig):
     engine = _setup_from_config(
         pipeline_config,
         state_store_provider_key="sqlite",
@@ -92,13 +113,10 @@ def test_chocolate_factory_incremental_then_backfill():
     src_backend.upsert("orders", SEED_RECORDS, ["order_id"])
 
     engine.run_incremental()
-    assert _read_destination_sorted(engine._destination) == []
+    assert _read_destination_sorted(engine._destination) == seed_state()
 
     engine.run_backfill()
-    assert _read_destination_sorted(engine._destination) == [
-        SEED_RECORDS[1],
-        SEED_RECORDS[2],
-    ]
+    assert _read_destination_sorted(engine._destination) == seed_state(2, 3)
 
     now_str = datetime.utcnow().isoformat(" ", timespec="microseconds")
     new_record = {
@@ -112,16 +130,7 @@ def test_chocolate_factory_incremental_then_backfill():
     src_backend.upsert("orders", [new_record], ["order_id"])
 
     engine.run_backfill()
-    assert _read_destination_sorted(engine._destination) == [
-        SEED_RECORDS[1],
-        SEED_RECORDS[2],
-        SEED_RECORDS[3],
-    ]
+    assert _read_destination_sorted(engine._destination) == seed_state(2, 3, 4)
 
     engine.run_incremental()
-    assert _read_destination_sorted(engine._destination) == [
-        SEED_RECORDS[1],
-        SEED_RECORDS[2],
-        SEED_RECORDS[3],
-        new_record,
-    ]
+    assert _read_destination_sorted(engine._destination) == seed_state(2, 3, 4) + [new_record]

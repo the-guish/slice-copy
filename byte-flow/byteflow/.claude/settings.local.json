@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "Bash(lint-imports *)"
+      "Bash(lint-imports *)",
+      "Bash(python *)"
     ]
   }
 }
