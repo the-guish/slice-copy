@@ -20,9 +20,6 @@ dev = [
     "import-linter>=2.0",
 ]
 
-[project.scripts]
-byteflow = "byteflow.cli:main"
-
 [project.entry-points."byteflow.providers"]
 sqlite = "byteflow.providers.sqlite.sqlite:SQLiteIntegrationProvider"
 local_json = "byteflow.providers.local_json.local_json:LocalJsonIntegrationProvider"
@@ -40,7 +37,6 @@ root_package = "byteflow"
 name = "Top-level layered architecture"
 type = "layers"
 layers = [
-    "byteflow.cli",
     "byteflow.execution",
     "byteflow.engine | byteflow.registry | byteflow.providers",
     "byteflow.contracts",

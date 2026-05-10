@@ -8,7 +8,7 @@ import yaml
 
 from byteflow.contracts.interfaces import AuthManager
 from byteflow.contracts.types import PipelineConfig, ReplicationStrategy
-from byteflow.engine import ReplicationEngine
+from byteflow.engine.engine import ReplicationEngine
 from byteflow.registry.registry import load_providers, registry
 
 
