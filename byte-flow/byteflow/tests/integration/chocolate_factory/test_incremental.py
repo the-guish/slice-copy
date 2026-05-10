@@ -5,7 +5,12 @@ from typing import Any, Dict, List
 
 from byteflow.providers.sql_base.sql_destination import SQLDestination
 from byteflow.contracts.types import FieldType, Schema
-from byteflow.execution.execution import setup_engine
+from byteflow.execution.execution import (
+    _build_pipeline_config,
+    _load_config,
+    _setup_from_config,
+)
+from byteflow.registry.registry import load_providers
 
 
 CONFIG_DIR = Path(__file__).parent / "config"
@@ -73,9 +78,11 @@ def test_chocolate_factory_incremental_then_backfill():
     for path in SQLITE_FILES:
         path.unlink(missing_ok=True)
 
-    engine = setup_engine(
-        CONFIG_DIR,
-        "orders",
+    load_providers()
+    config = _load_config(CONFIG_DIR, "orders")
+    pipeline_config = _build_pipeline_config("orders", config)
+    engine = _setup_from_config(
+        pipeline_config,
         state_store_provider_key="sqlite",
         state_store_auth_manager=SimpleNamespace(db_path=str(STATE_DB)),
     )
