@@ -1,12 +1,15 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Sequence, Tuple
+from abc import abstractmethod
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from byteflow.contracts.types import FieldType, Schema
+from byteflow.contracts.interfaces import Page, Resource
+from byteflow.contracts.page import RecordsPage
+from byteflow.contracts.types import FieldType, PartitionRange, Schema
 
 
-class SQLBackend(ABC):
+class SQLResource(Resource):
     """Dialect-specific SQL operations.
 
     Concrete implementations (SQLite, Postgres, ...) provide connection
@@ -83,7 +86,38 @@ class SQLBackend(ABC):
         records: List[Dict[str, Any]],
         primary_key: List[str],
     ) -> None:
+        if not records:
+            return
         columns = list(records[0].keys())
         sql = self.build_upsert_sql(table, columns, primary_key)
         rows = [tuple(record[c] for c in columns) for record in records]
         self.executemany(sql, rows)
+
+    def read(
+        self,
+        table: str,
+        page_begin: datetime,
+        page_end: datetime,
+        partition: Optional[PartitionRange],
+        update_key: str,
+    ) -> Page:
+        columns = list(self.introspect_columns(table).keys())
+        if not columns:
+            return RecordsPage([])
+        p = self.param_marker
+        col_list = ", ".join(columns)
+        where = [
+            f"{update_key} > {p}",
+            f"{update_key} <= {p}",
+        ]
+        params: List[Any] = [page_begin, page_end]
+        if partition is not None:
+            where.append(f"{partition.field} >= {p}")
+            where.append(f"{partition.field} < {p}")
+            params.extend([partition.begin, partition.end])
+        query = (
+            f"SELECT {col_list} FROM {table} "
+            f"WHERE {' AND '.join(where)}"
+        )
+        rows = self.execute(query, params)
+        return RecordsPage([dict(zip(columns, row)) for row in rows])

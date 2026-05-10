@@ -1,9 +1,10 @@
+import shutil
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List
 
-from byteflow.providers.sql_base.sql_destination import SQLDestination
+from byteflow.contracts.interfaces import Destination
 from byteflow.contracts.types import FieldType, PipelineConfig, Schema
 from byteflow.execution.execution import (
     _build_pipeline_config,
@@ -18,6 +19,9 @@ SOURCE_DB = Path("/tmp/chocolate_factory_source.db")
 WAREHOUSE_DB = Path("/tmp/chocolate_factory_warehouse.db")
 STATE_DB = Path("/tmp/chocolate_factory_state.db")
 SQLITE_FILES = [SOURCE_DB, WAREHOUSE_DB, STATE_DB]
+SOURCE_JSON_DIR = Path("/tmp/chocolate_factory_source_json")
+WAREHOUSE_JSON_DIR = Path("/tmp/chocolate_factory_warehouse_json")
+JSON_DIRS = [SOURCE_JSON_DIR, WAREHOUSE_JSON_DIR]
 
 ORDERS_SCHEMA = Schema(
     fields={
@@ -75,7 +79,7 @@ def seed_state(*order_ids: int) -> List[Dict[str, Any]]:
     return [_SEED_BY_ID[oid] for oid in sorted(order_ids)]
 
 
-def _read_destination_sorted(destination: SQLDestination) -> List[Dict[str, Any]]:
+def _read_destination_sorted(destination: Destination) -> List[Dict[str, Any]]:
     records = destination.get_page(WIDE_BEGIN, WIDE_END, None).to_records()
     return sorted(records, key=lambda r: r["order_id"])
 
@@ -91,14 +95,16 @@ def test_chocolate_factory_incremental_then_backfill():
 
 
 def test_chocolate_factory_json():
-    for path in SQLITE_FILES:
-        path.unlink(missing_ok=True)
+    for d in JSON_DIRS:
+        shutil.rmtree(d, ignore_errors=True)
 
     load_providers()
     config = _load_config(CONFIG_DIR, "orders")
     pipeline_config = _build_pipeline_config("orders", config)
     pipeline_config.source["connector"]="local_json"
+    pipeline_config.source["data_dir"]=str(SOURCE_JSON_DIR)
     pipeline_config.destination["connector"]="local_json"
+    pipeline_config.destination["data_dir"]=str(WAREHOUSE_JSON_DIR)
     incremental_then_backfill(pipeline_config)
 
 def incremental_then_backfill(pipeline_config: PipelineConfig):
@@ -108,9 +114,9 @@ def incremental_then_backfill(pipeline_config: PipelineConfig):
         state_store_auth_manager=SimpleNamespace(db_path=str(STATE_DB)),
     )
 
-    src_backend = engine._source._backend
-    src_backend.create_table("orders", ORDERS_SCHEMA, ["order_id"])
-    src_backend.upsert("orders", SEED_RECORDS, ["order_id"])
+    src_resource = engine._source._resource
+    src_resource.create_table("orders", ORDERS_SCHEMA, ["order_id"])
+    src_resource.upsert("orders", SEED_RECORDS, ["order_id"])
 
     engine.run_incremental()
     assert _read_destination_sorted(engine._destination) == seed_state()
@@ -127,7 +133,7 @@ def incremental_then_backfill(pipeline_config: PipelineConfig):
         "updated_at": now_str,
         "created_at": now_str,
     }
-    src_backend.upsert("orders", [new_record], ["order_id"])
+    src_resource.upsert("orders", [new_record], ["order_id"])
 
     engine.run_backfill()
     assert _read_destination_sorted(engine._destination) == seed_state(2, 3, 4)

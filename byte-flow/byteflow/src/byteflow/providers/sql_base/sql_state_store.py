@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from byteflow.providers.sql_base.sql_backend import SQLBackend
+from byteflow.providers.sql_base.sql_resource import SQLResource
 from byteflow.contracts.interfaces import StateStore
 from byteflow.contracts.types import Checkpoint, FieldType, Schema
 
@@ -24,13 +24,13 @@ _SCHEMA = Schema(
 
 class StateStoreSQL(StateStore):
 
-    def __init__(self, backend: SQLBackend) -> None:
-        self._backend = backend
-        self._backend.create_table(_TABLE, _SCHEMA, _PK)
+    def __init__(self, resource: SQLResource) -> None:
+        self._resource = resource
+        self._resource.create_table(_TABLE, _SCHEMA, _PK)
 
     def get_checkpoint(self, pipeline_id: str, mode: str) -> Optional[Checkpoint]:
-        p = self._backend.param_marker
-        rows = self._backend.execute(
+        p = self._resource.param_marker
+        rows = self._resource.execute(
             f"SELECT pipeline_id, mode, page_end, seek_key_value, updated_at "
             f"FROM {_TABLE} WHERE pipeline_id = {p} AND mode = {p}",
             [pipeline_id, mode],
@@ -48,8 +48,8 @@ class StateStoreSQL(StateStore):
 
     def set_checkpoint(self, checkpoint: Checkpoint) -> None:
         now = datetime.utcnow().isoformat()
-        sql = self._backend.build_upsert_sql(_TABLE, _COLUMNS, _PK)
-        self._backend.execute_write(
+        sql = self._resource.build_upsert_sql(_TABLE, _COLUMNS, _PK)
+        self._resource.execute_write(
             sql,
             [
                 checkpoint.pipeline_id,

@@ -1,20 +1,20 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
-from byteflow.providers.sql_base.sql_backend import SQLBackend
+from byteflow.providers.sql_base.sql_resource import SQLResource
 from byteflow.contracts.interfaces import Page, Source
-from byteflow.contracts.types import FieldType, PartitionRange, Schema
 from byteflow.contracts.page import RecordsPage
+from byteflow.contracts.types import FieldType, PartitionRange, Schema
 
 
 class SQLSource(Source):
 
     def __init__(
         self,
-        backend: SQLBackend,
-        resource: str,
+        resource: SQLResource,
+        table: str,
         update_key: str = "updated_at",
         seek_key: Optional[str] = None,
         include_fields: Optional[List[str]] = None,
@@ -24,8 +24,8 @@ class SQLSource(Source):
             raise ValueError(
                 "include_fields and exclude_fields are mutually exclusive"
             )
-        self._backend = backend
         self._resource = resource
+        self._table = table
         self._update_key = update_key
         self._seek_key = seek_key
         self._include_fields = include_fields
@@ -42,40 +42,46 @@ class SQLSource(Source):
         page_end: datetime,
         partition: Optional[PartitionRange],
     ) -> Page:
-        columns = list(self._resolve_columns().keys())
-        query, params = self._build_select(columns, page_begin, page_end, partition)
-        rows = self._backend.execute(query, params)
-        records = [dict(zip(columns, row)) for row in rows]
+        page = self._resource.read(
+            self._table, page_begin, page_end, partition, self._update_key
+        )
+        if not (self._include_fields or self._exclude_fields):
+            return page
+        allowed = set(self._resolve_columns().keys())
+        records = [
+            {k: v for k, v in r.items() if k in allowed}
+            for r in page.to_records()
+        ]
         return RecordsPage(records)
 
     # ---- internals ---------------------------------------------------------
 
     def _resolve_columns(self) -> Dict[str, FieldType]:
         try:
-            self._backend.execute(f"SELECT * FROM {self._resource} LIMIT 1", [])
+            self._resource.execute(f"SELECT * FROM {self._table} LIMIT 1", [])
         except Exception as e:
             raise ValueError(
-                f"table {self._resource!r} does not exist"
+                f"table {self._table!r} does not exist"
             ) from e
-        all_columns = self._backend.introspect_columns(self._resource)
+        all_columns = self._resource.introspect_columns(self._table)
         if not all_columns:
-            raise ValueError(f"table {self._resource!r} has no columns")
+            raise ValueError(f"table {self._table!r} has no columns")
         if self._update_key not in all_columns:
             raise ValueError(
                 f"cursor field {self._update_key!r} "
-                f"does not exist in table {self._resource!r}"
+                f"does not exist in table {self._table!r}"
             )
         if self._seek_key is not None and self._seek_key not in all_columns:
             raise ValueError(
                 f"partition key {self._seek_key!r} "
-                f"does not exist in table {self._resource!r}"
+                f"does not exist in table {self._table!r}"
             )
         if self._include_fields:
             missing = [f for f in self._include_fields if f not in all_columns]
             if missing:
                 raise ValueError(
                     f"include_fields {missing!r} "
-                    f"do not exist in table {self._resource!r}"
+                    f"do not exist in table {self._table!r}"
                 )
             allowed = set(self._include_fields)
             return {k: v for k, v in all_columns.items() if k in allowed}
@@ -83,27 +89,3 @@ class SQLSource(Source):
             blocked = set(self._exclude_fields)
             return {k: v for k, v in all_columns.items() if k not in blocked}
         return all_columns
-
-    def _build_select(
-        self,
-        columns: List[str],
-        page_begin: datetime,
-        page_end: datetime,
-        partition: Optional[PartitionRange],
-    ) -> Tuple[str, List[Any]]:
-        p = self._backend.param_marker
-        col_list = ", ".join(columns) if columns else "*"
-        where = [
-            f"{self._update_key} > {p}",
-            f"{self._update_key} <= {p}",
-        ]
-        params: List[Any] = [page_begin, page_end]
-        if partition is not None:
-            where.append(f"{self._seek_key} >= {p}")
-            where.append(f"{self._seek_key} < {p}")
-            params.extend([partition.begin, partition.end])
-        query = (
-            f"SELECT {col_list} FROM {self._resource} "
-            f"WHERE {' AND '.join(where)}"
-        )
-        return query, params

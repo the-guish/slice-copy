@@ -62,7 +62,7 @@ type = "layers"
 containers = ["byteflow.providers"]
 layers = [
     "sqlite | local_json",
-    "sql_base | file",
+    "sql_base",
 ]
 
 [[tool.importlinter.contracts]]
@@ -71,5 +71,5 @@ type = "layers"
 containers = ["byteflow.providers.sql_base"]
 layers = [
     "sql_source | sql_destination | sql_state_store",
-    "sql_backend",
+    "sql_resource",
 ]

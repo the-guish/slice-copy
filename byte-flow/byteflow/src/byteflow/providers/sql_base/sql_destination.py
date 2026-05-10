@@ -1,42 +1,41 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, List, Optional
+from typing import List, Optional
 
-from byteflow.providers.sql_base.sql_backend import SQLBackend
+from byteflow.providers.sql_base.sql_resource import SQLResource
 from byteflow.contracts.interfaces import Destination, Page
 from byteflow.contracts.types import PartitionRange, Schema, SchemaValidationResult
-from byteflow.contracts.page import RecordsPage
 
 
 class SQLDestination(Destination):
 
     def __init__(
         self,
-        backend: SQLBackend,
-        resource: str,
+        resource: SQLResource,
+        table: str,
         primary_key: List[str],
         update_key: str = "updated_at",
     ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
-        self._backend = backend
         self._resource = resource
+        self._table = table
         self._primary_key = primary_key
         self._update_key = update_key
 
     # ---- Destination contract ---------------------------------------------
 
     def prepare(self, schema: Schema) -> None:
-        if not self._backend.introspect_columns(self._resource):
-            self._backend.create_table(self._resource, schema, self._primary_key)
+        if not self._resource.introspect_columns(self._table):
+            self._resource.create_table(self._table, schema, self._primary_key)
 
     def validate_schema(self, schema: Schema) -> SchemaValidationResult:
-        target = self._backend.introspect_columns(self._resource)
+        target = self._resource.introspect_columns(self._table)
         if not target:
             return SchemaValidationResult(
                 valid=False,
-                message=f"target table '{self._resource}' is missing or has no columns",
+                message=f"target table '{self._table}' is missing or has no columns",
             )
         missing_pk_target = [k for k in self._primary_key if k not in target]
         if missing_pk_target:
@@ -44,7 +43,7 @@ class SQLDestination(Destination):
                 valid=False,
                 message=(
                     f"primary key columns {missing_pk_target} not present in "
-                    f"target table '{self._resource}'"
+                    f"target table '{self._table}'"
                 ),
             )
         missing_pk_source = [k for k in self._primary_key if k not in schema.fields]
@@ -65,35 +64,17 @@ class SQLDestination(Destination):
         page_end: datetime,
         partition: Optional[PartitionRange],
     ) -> Page:
-        columns = list(self._backend.introspect_columns(self._resource).keys())
-        if not columns:
-            return RecordsPage([])
-        p = self._backend.param_marker
-        col_list = ", ".join(columns)
-        where = [
-            f"{self._update_key} > {p}",
-            f"{self._update_key} <= {p}",
-        ]
-        params: List[Any] = [page_begin, page_end]
-        if partition is not None:
-            where.append(f"{partition.field} >= {p}")
-            where.append(f"{partition.field} < {p}")
-            params.extend([partition.begin, partition.end])
-        query = (
-            f"SELECT {col_list} FROM {self._resource} "
-            f"WHERE {' AND '.join(where)}"
+        return self._resource.read(
+            self._table, page_begin, page_end, partition, self._update_key
         )
-        rows = self._backend.execute(query, params)
-        return RecordsPage([dict(zip(columns, row)) for row in rows])
 
     def write_page(self, page: Page, partition: Optional[PartitionRange]) -> None:
         records = page.to_records()
         if not records:
             return
-        target = self._backend.introspect_columns(self._resource)
+        target = self._resource.introspect_columns(self._table)
         columns = [c for c in records[0].keys() if c in target]
         if not columns:
             return
-        sql = self._backend.build_upsert_sql(self._resource, columns, self._primary_key)
-        rows = [tuple(record.get(c) for c in columns) for record in records]
-        self._backend.executemany(sql, rows)
+        projected = [{c: r.get(c) for c in columns} for r in records]
+        self._resource.upsert(self._table, projected, self._primary_key)

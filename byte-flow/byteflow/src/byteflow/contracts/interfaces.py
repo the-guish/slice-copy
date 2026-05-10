@@ -2,13 +2,13 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any, Dict, List
 
-if TYPE_CHECKING:
-    from byteflow.contracts.types import PipelineConfig
+from byteflow.contracts.types import PipelineConfig
 
 from byteflow.contracts.types import (
     Checkpoint,
+    FieldType,
     Format,
     PartitionRange,
     Schema,
@@ -24,6 +24,42 @@ class Page(ABC):
     @abstractmethod
     def to_records(self) -> list[dict[str, Any]]:
         # Every Page implementation must support records — the universal baseline.
+        ...
+
+
+class Resource(ABC):
+    """Per-storage CRUD handle over named tables/collections.
+    Used by Sources, Destinations, and tests.
+    """
+
+    @abstractmethod
+    def introspect_columns(self, table: str) -> Dict[str, FieldType]:
+        ...
+
+    @abstractmethod
+    def create_table(
+        self, table: str, schema: Schema, primary_key: List[str]
+    ) -> None:
+        ...
+
+    @abstractmethod
+    def upsert(
+        self,
+        table: str,
+        records: List[Dict[str, Any]],
+        primary_key: List[str],
+    ) -> None:
+        ...
+
+    @abstractmethod
+    def read(
+        self,
+        table: str,
+        page_begin: datetime,
+        page_end: datetime,
+        partition: PartitionRange | None,
+        update_key: str,
+    ) -> Page:
         ...
 
 

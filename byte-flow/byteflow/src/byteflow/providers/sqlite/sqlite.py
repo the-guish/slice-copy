@@ -3,7 +3,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any, Dict, List
 
-from byteflow.providers.sql_base.sql_backend import SQLBackend
+from byteflow.providers.sql_base.sql_resource import SQLResource
 from byteflow.providers.sql_base.sql_destination import SQLDestination
 from byteflow.providers.sql_base.sql_source import SQLSource
 from byteflow.contracts.interfaces import (
@@ -45,7 +45,7 @@ _FIELDTYPE_TO_SQLITE: Dict[FieldType, str] = {
 }
 
 
-class SQLiteBackend(SQLBackend):
+class SQLiteResource(SQLResource):
 
     def __init__(self, db_path: str) -> None:
         self._db_path = db_path
@@ -108,11 +108,11 @@ class SQLiteIntegrationProvider(IntegrationProvider):
     def new_source(
         self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Source:
-        backend = SQLiteBackend(db_path=config.source["db_path"])
+        resource = SQLiteResource(db_path=config.source["db_path"])
         rs = config.replication_strategy
         return SQLSource(
-            backend=backend,
-            resource=config.resource,
+            resource=resource,
+            table=config.resource,
             update_key=rs.update_key,
             seek_key=rs.seek_key,
         )
@@ -120,11 +120,11 @@ class SQLiteIntegrationProvider(IntegrationProvider):
     def new_destination(
         self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Destination:
-        backend = SQLiteBackend(db_path=config.destination["db_path"])
+        resource = SQLiteResource(db_path=config.destination["db_path"])
         rs = config.replication_strategy
         return SQLDestination(
-            backend=backend,
-            resource=config.resource,
+            resource=resource,
+            table=config.resource,
             primary_key=list(rs.primary_key),
             update_key=rs.update_key,
         )
@@ -132,5 +132,5 @@ class SQLiteIntegrationProvider(IntegrationProvider):
     def get_state_store(
         self, auth_manager: AuthManager | None
     ) -> StateStore:
-        backend = SQLiteBackend(db_path=auth_manager.db_path)
-        return StateStoreSQL(backend=backend)
+        resource = SQLiteResource(db_path=auth_manager.db_path)
+        return StateStoreSQL(resource=resource)
