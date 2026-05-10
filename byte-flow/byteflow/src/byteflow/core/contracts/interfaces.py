@@ -4,9 +4,9 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any, Dict, List
 
-from byteflow.contracts.types import PipelineConfig
+from byteflow.core.contracts.types import PipelineConfig
 
-from byteflow.contracts.types import (
+from byteflow.core.contracts.types import (
     Checkpoint,
     FieldType,
     Format,

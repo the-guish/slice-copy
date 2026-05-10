@@ -3,9 +3,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import List, Optional
 
-from byteflow.providers.sql_base.sql_resource import SQLResource
-from byteflow.contracts.interfaces import Destination, Page
-from byteflow.contracts.types import PartitionRange, Schema, SchemaValidationResult
+from byteflow.core.providers.sql_base.sql_resource import SQLResource
+from byteflow.core.contracts.interfaces import Destination, Page
+from byteflow.core.contracts.types import PartitionRange, Schema, SchemaValidationResult
 
 
 class SQLDestination(Destination):

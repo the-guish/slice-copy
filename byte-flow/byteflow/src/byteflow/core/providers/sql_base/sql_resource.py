@@ -4,9 +4,9 @@ from abc import abstractmethod
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from byteflow.contracts.interfaces import Page, Resource
-from byteflow.contracts.page import RecordsPage
-from byteflow.contracts.types import FieldType, PartitionRange, Schema
+from byteflow.core.contracts.interfaces import Page, Resource
+from byteflow.core.contracts.page import RecordsPage
+from byteflow.core.contracts.types import FieldType, PartitionRange, Schema
 
 
 class SQLResource(Resource):

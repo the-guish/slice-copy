@@ -3,10 +3,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from byteflow.providers.sql_base.sql_resource import SQLResource
-from byteflow.contracts.interfaces import Page, Source
-from byteflow.contracts.page import RecordsPage
-from byteflow.contracts.types import FieldType, PartitionRange, Schema
+from byteflow.core.providers.sql_base.sql_resource import SQLResource
+from byteflow.core.contracts.interfaces import Page, Source
+from byteflow.core.contracts.page import RecordsPage
+from byteflow.core.contracts.types import FieldType, PartitionRange, Schema
 
 
 class SQLSource(Source):

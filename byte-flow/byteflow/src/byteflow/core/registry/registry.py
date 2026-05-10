@@ -3,7 +3,7 @@ from __future__ import annotations
 from importlib.metadata import entry_points
 from typing import Dict
 
-from byteflow.contracts.interfaces import IntegrationProvider
+from byteflow.core.contracts.interfaces import IntegrationProvider
 
 
 class Registry:

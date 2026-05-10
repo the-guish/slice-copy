@@ -3,8 +3,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import Callable, Optional
 
-from byteflow.contracts.interfaces import Destination, Source, StateStore
-from byteflow.contracts.types import (
+from byteflow.core.contracts.interfaces import Destination, Source, StateStore
+from byteflow.core.contracts.types import (
     Checkpoint,
     FieldType,
     PartitionRange,
@@ -13,7 +13,7 @@ from byteflow.contracts.types import (
     Schema,
     SchemaValidationResult,
 )
-from byteflow.contracts.exceptions import UnsupportedSchemaException
+from byteflow.core.contracts.exceptions import UnsupportedSchemaException
 
 
 _DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}

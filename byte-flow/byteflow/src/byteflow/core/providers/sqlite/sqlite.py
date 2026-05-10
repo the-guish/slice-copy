@@ -3,18 +3,18 @@ from __future__ import annotations
 import sqlite3
 from typing import Any, Dict, List
 
-from byteflow.providers.sql_base.sql_resource import SQLResource
-from byteflow.providers.sql_base.sql_destination import SQLDestination
-from byteflow.providers.sql_base.sql_source import SQLSource
-from byteflow.contracts.interfaces import (
+from byteflow.core.providers.sql_base.sql_resource import SQLResource
+from byteflow.core.providers.sql_base.sql_destination import SQLDestination
+from byteflow.core.providers.sql_base.sql_source import SQLSource
+from byteflow.core.contracts.interfaces import (
     AuthManager,
     Destination,
     IntegrationProvider,
     Source,
     StateStore,
 )
-from byteflow.contracts.types import FieldType, PipelineConfig, Schema
-from byteflow.providers.sql_base.sql_state_store import StateStoreSQL
+from byteflow.core.contracts.types import FieldType, PipelineConfig, Schema
+from byteflow.core.providers.sql_base.sql_state_store import StateStoreSQL
 
 
 _SQLITE_TYPE_MAP: Dict[str, FieldType] = {

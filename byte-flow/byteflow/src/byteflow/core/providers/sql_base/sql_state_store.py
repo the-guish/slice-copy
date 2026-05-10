@@ -3,9 +3,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from byteflow.providers.sql_base.sql_resource import SQLResource
-from byteflow.contracts.interfaces import StateStore
-from byteflow.contracts.types import Checkpoint, FieldType, Schema
+from byteflow.core.providers.sql_base.sql_resource import SQLResource
+from byteflow.core.contracts.interfaces import StateStore
+from byteflow.core.contracts.types import Checkpoint, FieldType, Schema
 
 
 _TABLE = "byteflow_checkpoints"

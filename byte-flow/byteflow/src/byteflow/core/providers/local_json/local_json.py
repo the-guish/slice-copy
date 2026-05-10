@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from byteflow.contracts.interfaces import (
+from byteflow.core.contracts.interfaces import (
     AuthManager,
     Destination,
     IntegrationProvider,
@@ -14,8 +14,8 @@ from byteflow.contracts.interfaces import (
     Source,
     StateStore,
 )
-from byteflow.contracts.page import RecordsPage
-from byteflow.contracts.types import (
+from byteflow.core.contracts.page import RecordsPage
+from byteflow.core.contracts.types import (
     Checkpoint,
     FieldType,
     PartitionRange,

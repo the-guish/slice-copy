@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "byteflow"
+name = "byteflow-core"
 version = "0.1.0"
 description = "Extract and Load framework for synchronizing data sources"
 requires-python = ">=3.10"
@@ -21,8 +21,8 @@ dev = [
 ]
 
 [project.entry-points."byteflow.providers"]
-sqlite = "byteflow.providers.sqlite.sqlite:SQLiteIntegrationProvider"
-local_json = "byteflow.providers.local_json.local_json:LocalJsonIntegrationProvider"
+sqlite = "byteflow.core.providers.sqlite.sqlite:SQLiteIntegrationProvider"
+local_json = "byteflow.core.providers.local_json.local_json:LocalJsonIntegrationProvider"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/byteflow"]
@@ -37,15 +37,15 @@ root_package = "byteflow"
 name = "Top-level layered architecture"
 type = "layers"
 layers = [
-    "byteflow.execution",
-    "byteflow.engine | byteflow.registry | byteflow.providers",
-    "byteflow.contracts",
+    "byteflow.core.execution",
+    "byteflow.core.engine | byteflow.core.registry | byteflow.core.providers",
+    "byteflow.core.contracts",
 ]
 
 [[tool.importlinter.contracts]]
 name = "contracts internal layers"
 type = "layers"
-containers = ["byteflow.contracts"]
+containers = ["byteflow.core.contracts"]
 layers = [
     "page",
     "interfaces",
@@ -55,7 +55,7 @@ layers = [
 [[tool.importlinter.contracts]]
 name = "providers internal layers"
 type = "layers"
-containers = ["byteflow.providers"]
+containers = ["byteflow.core.providers"]
 layers = [
     "sqlite | local_json",
     "sql_base",
@@ -64,7 +64,7 @@ layers = [
 [[tool.importlinter.contracts]]
 name = "sql_base internal layers"
 type = "layers"
-containers = ["byteflow.providers.sql_base"]
+containers = ["byteflow.core.providers.sql_base"]
 layers = [
     "sql_source | sql_destination | sql_state_store",
     "sql_resource",

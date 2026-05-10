@@ -4,14 +4,14 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List
 
-from byteflow.contracts.interfaces import Destination, Resource
-from byteflow.contracts.types import FieldType, PipelineConfig, Schema
-from byteflow.execution.execution import (
+from byteflow.core.contracts.interfaces import Destination, Resource
+from byteflow.core.contracts.types import FieldType, PipelineConfig, Schema
+from byteflow.core.execution.execution import (
     _build_pipeline_config,
     _load_config,
     _setup_from_config,
 )
-from byteflow.registry.registry import load_providers
+from byteflow.core.registry.registry import load_providers
 
 
 CONFIG_DIR = Path(__file__).parent / "config"

@@ -6,10 +6,10 @@ from typing import Any, Dict, Optional
 
 import yaml
 
-from byteflow.contracts.interfaces import AuthManager
-from byteflow.contracts.types import PipelineConfig, ReplicationStrategy
-from byteflow.engine.engine import ReplicationEngine
-from byteflow.registry.registry import load_providers, registry
+from byteflow.core.contracts.interfaces import AuthManager
+from byteflow.core.contracts.types import PipelineConfig, ReplicationStrategy
+from byteflow.core.engine.engine import ReplicationEngine
+from byteflow.core.registry.registry import load_providers, registry
 
 
 def setup_engine(

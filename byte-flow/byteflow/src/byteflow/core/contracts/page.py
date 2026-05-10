@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from byteflow.contracts.interfaces import Page
-from byteflow.contracts.types import Format
+from byteflow.core.contracts.interfaces import Page
+from byteflow.core.contracts.types import Format
 
 
 class RecordsPage(Page):
