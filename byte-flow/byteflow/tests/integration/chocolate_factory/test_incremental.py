@@ -9,8 +9,8 @@ from byteflow.connectors.sqlite.sqlite_backend import SQLiteBackend
 from byteflow.contracts.interfaces import StateStore
 from byteflow.contracts.types import FieldType, Schema
 from byteflow.engine.sync_engine import (
-    PartitionStrategy,
     PipelineConfig,
+    ReplicationStrategy,
     SyncEngine,
 )
 from byteflow.state.sql_state_store import StateStoreSQL
@@ -96,10 +96,10 @@ def incremental_then_backfill(
 
     config = PipelineConfig(
         pipeline_id="orders",
-        primary_key=["order_id"],
         seek_from=SEEK_FROM,
-        update_key="updated_at",
-        partition_strategy=PartitionStrategy(
+        replication_strategy=ReplicationStrategy(
+            primary_key=["order_id"],
+            update_key="updated_at",
             seek_key="created_at",
             seek_time_span="daily",
         ),

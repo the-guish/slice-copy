@@ -19,18 +19,18 @@ _DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}
 
 
 @dataclass(frozen=True)
-class PartitionStrategy:
-    seek_key: str
-    seek_time_span: str
+class ReplicationStrategy:
+    primary_key: List[str]
+    update_key: str = "updated_at"
+    seek_key: Optional[str] = None
+    seek_time_span: Optional[str] = None
 
 
 @dataclass(frozen=True)
 class PipelineConfig:
     pipeline_id: str
-    primary_key: List[str]
     seek_from: datetime
-    update_key: str = "updated_at"
-    partition_strategy: Optional[PartitionStrategy] = None
+    replication_strategy: ReplicationStrategy
 
 
 class SyncEngine:
@@ -113,7 +113,7 @@ class SyncEngine:
         last_checkpoint = self._state_store.get_checkpoint(
             self._config.pipeline_id, "backfill"
         )
-        if self._config.partition_strategy is None:
+        if self._config.replication_strategy.seek_key is None:
             return self._run_unpartitioned_backfill(last_checkpoint, dry_run)
         return self._run_partitioned_backfill(last_checkpoint, dry_run)
 
@@ -170,8 +170,8 @@ class SyncEngine:
     def _compute_next_partition(
         self, last_checkpoint: Optional[Checkpoint]
     ) -> Optional[PartitionRange]:
-        strategy = self._config.partition_strategy
-        assert strategy is not None
+        strategy = self._config.replication_strategy
+        assert strategy.seek_key is not None
         if strategy.seek_time_span in _DATE_RESOLUTIONS:
             return self._next_date_partition(strategy, last_checkpoint)
         schema = self._source.get_schema()
@@ -193,7 +193,7 @@ class SyncEngine:
 
     def _next_date_partition(
         self,
-        strategy: PartitionStrategy,
+        strategy: ReplicationStrategy,
         last_checkpoint: Optional[Checkpoint],
     ) -> Optional[PartitionRange]:
         begin = (
@@ -211,7 +211,7 @@ class SyncEngine:
 
     def _next_int_partition(
         self,
-        strategy: PartitionStrategy,
+        strategy: ReplicationStrategy,
         last_checkpoint: Optional[Checkpoint],
     ) -> PartitionRange:
         try:

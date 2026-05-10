@@ -13,8 +13,8 @@ from byteflow.connectors.sqlite.sqlite_backend import SQLiteBackend
 from byteflow.contracts.interfaces import StateStore
 from byteflow.contracts.types import Checkpoint
 from byteflow.engine.sync_engine import (
-    PartitionStrategy,
     PipelineConfig,
+    ReplicationStrategy,
     SyncEngine,
 )
 from byteflow.state.sql_state_store import StateStoreSQL
@@ -84,10 +84,12 @@ class Runner:
         if connector is None:
             raise ValueError("source.connector is required")
         kwargs.pop("seek_from", None)
-        if "partition_strategy" in config:
-            kwargs.setdefault(
-                "seek_key", config["partition_strategy"]["seek_key"]
-            )
+        replication = config["replication_strategy"]
+        if "seek_key" in replication:
+            kwargs.setdefault("seek_key", replication["seek_key"])
+        kwargs.setdefault(
+            "update_key", replication.get("update_key", "updated_at")
+        )
         backend = self._build_backend(connector, kwargs)
         return SQLSource(backend=backend, **kwargs)
 
@@ -97,11 +99,11 @@ class Runner:
         if connector is None:
             raise ValueError("destination.connector is required")
         backend = self._build_backend(connector, dest_config)
+        replication = config["replication_strategy"]
         dest_config.setdefault("stream", config["source"]["stream"])
-        dest_config["primary_key"] = config["primary_key"]
+        dest_config["primary_key"] = list(replication["primary_key"])
         dest_config.setdefault(
-            "update_key",
-            config["source"].get("update_key", "updated_at"),
+            "update_key", replication.get("update_key", "updated_at")
         )
         return SQLDestination(backend=backend, **dest_config)
 
@@ -120,19 +122,18 @@ class Runner:
         seek_from = source["seek_from"]
         if isinstance(seek_from, str):
             seek_from = datetime.fromisoformat(seek_from)
-        partition_strategy: Optional[PartitionStrategy] = None
-        if "partition_strategy" in config:
-            ps = config["partition_strategy"]
-            partition_strategy = PartitionStrategy(
-                seek_key=ps["seek_key"],
-                seek_time_span=str(ps["seek_time_span"]),
-            )
+        rs = config["replication_strategy"]
+        seek_time_span = rs.get("seek_time_span")
+        replication_strategy = ReplicationStrategy(
+            primary_key=list(rs["primary_key"]),
+            update_key=rs.get("update_key", "updated_at"),
+            seek_key=rs.get("seek_key"),
+            seek_time_span=(
+                str(seek_time_span) if seek_time_span is not None else None
+            ),
+        )
         return PipelineConfig(
             pipeline_id=pipeline,
-            primary_key=list(config["primary_key"]),
             seek_from=seek_from,
-            update_key=source.get(
-                "update_key", "updated_at"
-            ),
-            partition_strategy=partition_strategy,
+            replication_strategy=replication_strategy,
         )

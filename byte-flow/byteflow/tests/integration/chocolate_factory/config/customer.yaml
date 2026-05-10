@@ -2,12 +2,13 @@ source:
   connector: sqlite
   db_path: /tmp/chocolate_factory_source.db
   stream: customers
-  update_key: updated_at
   seek_from: 2026-01-01T00:00:00
 
 destination:
   connector: sqlite
   db_path: /tmp/chocolate_factory_warehouse.db
 
-primary_key:
-  - customer_id
+replication_strategy:
+  primary_key:
+    - customer_id
+  update_key: updated_at
