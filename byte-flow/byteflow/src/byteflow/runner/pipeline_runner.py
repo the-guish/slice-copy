@@ -2,37 +2,43 @@ from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Optional, Type
+from typing import Any, Dict, Optional
 
 import yaml
 
-from byteflow.connectors.sql_base.sql_backend import SQLBackend
-from byteflow.connectors.sql_base.sql_destination import SQLDestination
-from byteflow.connectors.sql_base.sql_source import SQLSource
-from byteflow.connectors.sqlite.sqlite import SQLiteBackend
-from byteflow.contracts.interfaces import StateStore
+from byteflow.contracts.interfaces import AuthManager
 from byteflow.contracts.types import Checkpoint, PipelineConfig
 from byteflow.engine.sync_engine import (
     ReplicationStrategy,
     ReplicationEngine,
 )
-from byteflow.state.sql_state_store import StateStoreSQL
+from byteflow.registry import registry
 
 
-BACKEND_REGISTRY: Dict[str, Type[SQLBackend]] = {
-    "sqlite": SQLiteBackend,
-}
-
-
-def setup_engine(config_dir: Path, pipeline: str) -> ReplicationEngine:
+def setup_engine(
+    config_dir: Path,
+    pipeline: str,
+    source_auth_manager: Optional[AuthManager] = None,
+    destination_auth_manager: Optional[AuthManager] = None,
+    state_store_auth_manager: Optional[AuthManager] = None,
+) -> ReplicationEngine:
     config = _load_config(Path(config_dir), pipeline)
-    source = _build_source(config)
-    destination = _build_destination(config)
-    state_store = _build_state_store(config)
+    pipeline_config = _build_pipeline_config(pipeline, config)
+    source_provider = registry.get_provider(config["source"]["connector"])
+    destination_provider = registry.get_provider(
+        config["destination"]["connector"]
+    )
+    source = source_provider.new_source(pipeline_config, source_auth_manager)
+    destination = destination_provider.new_destination(
+        pipeline_config, destination_auth_manager
+    )
+    state_store = destination_provider.get_state_store(
+        pipeline_config, state_store_auth_manager
+    )
     return ReplicationEngine(
         source=source,
         destination=destination,
-        config=_build_pipeline_config(pipeline, config),
+        config=pipeline_config,
         state_store=state_store,
     )
 
@@ -46,55 +52,6 @@ def _load_config(config_dir: Path, pipeline: str) -> Dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"pipeline config {path} must be a mapping")
     return data
-
-
-def _build_source(config: Dict[str, Any]) -> SQLSource:
-    kwargs = dict(config["source"])
-    connector = kwargs.pop("connector", None)
-    if connector is None:
-        raise ValueError("source.connector is required")
-    kwargs["resource"] = config["resource"]
-    replication = config["replication_strategy"]
-    if "seek_key" in replication:
-        kwargs.setdefault("seek_key", replication["seek_key"])
-    kwargs.setdefault(
-        "update_key", replication.get("update_key", "updated_at")
-    )
-    backend = _build_backend(connector, kwargs)
-    return SQLSource(backend=backend, **kwargs)
-
-
-def _build_backend(connector: str, kwargs: Dict[str, Any]) -> SQLBackend:
-    cls = BACKEND_REGISTRY.get(connector)
-    if cls is None:
-        raise ValueError(f"unknown connector: {connector!r}")
-    if connector == "sqlite":
-        return cls(db_path=kwargs.pop("db_path"))
-    raise ValueError(f"unknown connector: {connector!r}")
-
-
-def _build_destination(config: Dict[str, Any]) -> SQLDestination:
-    dest_config = dict(config["destination"])
-    connector = dest_config.pop("connector", None)
-    if connector is None:
-        raise ValueError("destination.connector is required")
-    backend = _build_backend(connector, dest_config)
-    replication = config["replication_strategy"]
-    dest_config.setdefault("resource", config["resource"])
-    dest_config["primary_key"] = list(replication["primary_key"])
-    dest_config.setdefault(
-        "update_key", replication.get("update_key", "updated_at")
-    )
-    return SQLDestination(backend=backend, **dest_config)
-
-
-def _build_state_store(config: Dict[str, Any]) -> StateStore:
-    dest_config = dict(config["destination"])
-    connector = dest_config.pop("connector", None)
-    if connector is None:
-        raise ValueError("destination.connector is required")
-    backend = _build_backend(connector, dest_config)
-    return StateStoreSQL(backend=backend)
 
 
 def _build_pipeline_config(

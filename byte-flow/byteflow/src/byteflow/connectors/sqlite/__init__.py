@@ -1,4 +1,4 @@
-from byteflow.connectors.sqlite.sqlite import SQLiteConnectorProvider
+from byteflow.connectors.sqlite.sqlite import SQLiteIntegrationProvider
 from byteflow.registry import registry
 
-registry.register_provider("sqlite", SQLiteConnectorProvider())
+registry.register_provider("sqlite", SQLiteIntegrationProvider())

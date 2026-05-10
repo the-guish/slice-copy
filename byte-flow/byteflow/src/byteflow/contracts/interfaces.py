@@ -101,15 +101,21 @@ class HTTPAuthManager(AuthManager):
         ...
 
 
-class ConnectorProvider(ABC):
+class IntegrationProvider(ABC):
     @abstractmethod
     def new_source(
-        self, config: PipelineConfig, auth_manager: AuthManager
+        self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Source:
         ...
 
     @abstractmethod
     def new_destination(
-        self, config: PipelineConfig, auth_manager: AuthManager
+        self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Destination:
+        ...
+
+    @abstractmethod
+    def get_state_store(
+        self, config: PipelineConfig, auth_manager: AuthManager | None
+    ) -> StateStore:
         ...

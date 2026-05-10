@@ -8,11 +8,13 @@ from byteflow.connectors.sql_base.sql_destination import SQLDestination
 from byteflow.connectors.sql_base.sql_source import SQLSource
 from byteflow.contracts.interfaces import (
     AuthManager,
-    ConnectorProvider,
     Destination,
+    IntegrationProvider,
     Source,
+    StateStore,
 )
 from byteflow.contracts.types import FieldType, PipelineConfig, Schema
+from byteflow.state.sql_state_store import StateStoreSQL
 
 
 _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
@@ -101,10 +103,10 @@ class SQLiteBackend(SQLBackend):
         )
 
 
-class SQLiteConnectorProvider(ConnectorProvider):
+class SQLiteIntegrationProvider(IntegrationProvider):
 
     def new_source(
-        self, config: PipelineConfig, auth_manager: AuthManager
+        self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Source:
         backend = SQLiteBackend(db_path=config.source["db_path"])
         rs = config.replication_strategy
@@ -116,7 +118,7 @@ class SQLiteConnectorProvider(ConnectorProvider):
         )
 
     def new_destination(
-        self, config: PipelineConfig, auth_manager: AuthManager
+        self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Destination:
         backend = SQLiteBackend(db_path=config.destination["db_path"])
         rs = config.replication_strategy
@@ -126,3 +128,9 @@ class SQLiteConnectorProvider(ConnectorProvider):
             primary_key=list(rs.primary_key),
             update_key=rs.update_key,
         )
+
+    def get_state_store(
+        self, config: PipelineConfig, auth_manager: AuthManager | None
+    ) -> StateStore:
+        backend = SQLiteBackend(db_path=config.destination["db_path"])
+        return StateStoreSQL(backend=backend)
