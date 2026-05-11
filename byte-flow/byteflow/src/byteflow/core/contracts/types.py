@@ -26,8 +26,8 @@ class Schema:
 @dataclass(frozen=True)
 class PageRequest:
     seek_field: str
-    begin: datetime | int | str
-    end: datetime | int | str
+    begin: datetime
+    end: datetime
     key_value: str
 
 

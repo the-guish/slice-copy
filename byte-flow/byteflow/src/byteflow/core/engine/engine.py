@@ -6,7 +6,6 @@ from typing import Callable, Optional
 from byteflow.core.contracts.interfaces import Destination, Source, StateStore
 from byteflow.core.contracts.types import (
     Checkpoint,
-    FieldType,
     PageRequest,
     PipelineConfig,
     ReplicationStrategy,
@@ -14,9 +13,6 @@ from byteflow.core.contracts.types import (
     SchemaValidationResult,
 )
 from byteflow.core.contracts.exceptions import UnsupportedSchemaException
-
-_DATE_RESOLUTIONS = {"hourly", "daily", "monthly"}
-
 
 class ReplicationEngine:
     """Drives a single sync run between an injected source and destination.
@@ -165,21 +161,7 @@ class ReplicationEngine:
     ) -> Optional[PageRequest]:
         strategy = self._config.replication_strategy
         assert strategy.seek_key is not None
-        if strategy.seek_time_span in _DATE_RESOLUTIONS:
-            return self._next_date_seek_window(strategy, last_checkpoint)
-        schema = self._source.get_schema()
-        field_type = schema.fields.get(strategy.seek_key)
-        if field_type is None:
-            raise ValueError(f"seek_key '{strategy.seek_key}' not in source schema")
-        if field_type is FieldType.INT:
-            return self._next_int_seek_window(strategy, last_checkpoint)
-        if field_type is FieldType.STR:
-            raise NotImplementedError(
-                "string-prefix seek-window enumeration is not implemented in v1"
-            )
-        raise ValueError(
-            f"seek_key '{strategy.seek_key}' has unsupported " f"type {field_type!r}"
-        )
+        return self._next_date_seek_window(strategy, last_checkpoint)
 
     def _next_date_seek_window(
         self,
@@ -201,42 +183,11 @@ class ReplicationEngine:
             key_value=_date_seek_window_label(begin, strategy.seek_time_span),
         )
 
-    def _next_int_seek_window(
-        self,
-        strategy: ReplicationStrategy,
-        last_checkpoint: Optional[Checkpoint],
-    ) -> PageRequest:
-        try:
-            range_size = int(strategy.seek_time_span)
-        except (TypeError, ValueError) as exc:
-            raise ValueError(
-                f"integer seek_time_span must be an integer, got "
-                f"{strategy.seek_time_span!r}"
-            ) from exc
-        if last_checkpoint is None or last_checkpoint.seek_key_value is None:
-            begin = 0
-        else:
-            begin = int(last_checkpoint.seek_key_value) + range_size
-        end = begin + range_size
-        return PageRequest(
-            seek_field=strategy.seek_key,
-            begin=begin,
-            end=end,
-            key_value=str(begin),
-        )
-
     def _checkpoint_for_seek_window(self, seek_window: PageRequest) -> Checkpoint:
-        if isinstance(seek_window.end, datetime):
-            return Checkpoint(
-                pipeline_id=self._config.pipeline_id,
-                mode="backfill",
-                page_end=seek_window.end,
-                seek_key_value=seek_window.key_value,
-            )
         return Checkpoint(
             pipeline_id=self._config.pipeline_id,
             mode="backfill",
-            page_end=self._now_fn(),
+            page_end=seek_window.end,
             seek_key_value=seek_window.key_value,
         )
 

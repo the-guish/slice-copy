@@ -46,7 +46,7 @@ replication_strategy:
   update_key: updated_at
   # Optional: enables windowed backfill
   seek_key: created_at
-  seek_time_span: daily  # hourly | daily | monthly | integer bucket size
+  seek_time_span: daily  # hourly | daily | monthly
 ```
 
 ## Replication Modes
@@ -76,7 +76,7 @@ Fills in historical data from `seek_from` forward, one seek window at a time.
 - **Requires** an existing incremental checkpoint — backfill always trails behind incremental to guarantee no gaps.
 - Supports two strategies:
   - **Full** (no `seek_key`): reads the full historical range `[seek_from, projected_end)` in one page.
-  - **Windowed** (`seek_key` + `seek_time_span`): advances one time/integer bucket per invocation (e.g., one day at a time), enabling safe restarts and bounded memory usage.
+  - **Windowed** (`seek_key` + `seek_time_span`): advances one datetime window per invocation (e.g., one day at a time), enabling safe restarts and bounded memory usage.
 - Each completed seek window persists its own checkpoint, so work is never repeated.
 
 ### Designed to Run Together
