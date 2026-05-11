@@ -46,8 +46,8 @@ _FIELDTYPE_TO_SQLITE: Dict[FieldType, str] = {
 
 class SQLiteResource(SQLResource):
 
-    def __init__(self, db_path: str, schema: Optional[str] = None) -> None:
-        super().__init__(schema=schema)
+    def __init__(self, db_path: str, resource_name: str, schema: Optional[str] = None) -> None:
+        super().__init__(resource_name=resource_name, schema=schema)
         self._db_path = db_path
 
     @property
@@ -113,29 +113,27 @@ class SQLiteIntegrationProvider(IntegrationProvider):
     ) -> Source:
         resource = SQLiteResource(
             db_path=config.source["db_path"],
+            resource_name=config.resource,
             schema=config.source.get("schema"),
         )
-        rs = config.replication_strategy
         return SQLSource(
             resource=resource,
             resource_name=config.resource,
-            update_key=rs.update_key,
-            seek_key=rs.seek_key,
         )
 
     def new_destination(
         self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Destination:
+        rs = config.replication_strategy
         resource = SQLiteResource(
             db_path=config.destination["db_path"],
+            resource_name=config.resource,
             schema=config.destination.get("schema"),
         )
-        rs = config.replication_strategy
         return SQLDestination(
             resource=resource,
             resource_name=config.resource,
             primary_key=list(rs.primary_key),
-            update_key=rs.update_key,
         )
 
     def get_state_store(
@@ -143,6 +141,7 @@ class SQLiteIntegrationProvider(IntegrationProvider):
     ) -> StateStore:
         resource = SQLiteResource(
             db_path=auth_manager.db_path,
+            resource_name="byteflow_checkpoints",
             schema=config.get("schema"),
         )
         return StateStoreSQL(resource=resource)

@@ -71,10 +71,12 @@ class ReplicationEngine:
         page_begin = last_checkpoint.page_end
         if page_end <= page_begin:
             return last_checkpoint
-        page = self._source.get_page(page_begin, page_end, seek_window=None)
+        page = self._source.get_page(
+            page_begin, page_end, self._config.replication_strategy.update_key, None
+        )
         if dry_run:
             return last_checkpoint
-        self._destination.write_page(page, seek_window=None)
+        self._destination.write_page(page)
         new_cp = Checkpoint(
             pipeline_id=self._config.pipeline_id,
             mode="incremental",
@@ -117,10 +119,12 @@ class ReplicationEngine:
         page_end = self._project_end()
         if page_begin >= page_end:
             return last_checkpoint
-        page = self._source.get_page(page_begin, page_end, seek_window=None)
+        page = self._source.get_page(
+            page_begin, page_end, self._config.replication_strategy.seek_key, None
+        )
         if dry_run:
             return last_checkpoint
-        self._destination.write_page(page, seek_window=None)
+        self._destination.write_page(page)
         new_cp = Checkpoint(
             pipeline_id=self._config.pipeline_id,
             mode="backfill",
@@ -138,13 +142,14 @@ class ReplicationEngine:
         if seek_window is None:
             return last_checkpoint
         page = self._source.get_page(
-            self._config.replication_strategy.seek_from,
-            self._project_end(),
-            seek_window=seek_window,
+            seek_window.begin,
+            seek_window.end,
+            seek_window.seek_field,
+            None,
         )
         if dry_run:
             return last_checkpoint
-        self._destination.write_page(page, seek_window=seek_window)
+        self._destination.write_page(page)
         new_cp = self._checkpoint_for_seek_window(seek_window)
         self._state_store.set_checkpoint(new_cp)
         return new_cp

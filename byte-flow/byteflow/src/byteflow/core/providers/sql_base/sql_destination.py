@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from byteflow.core.providers.sql_base.sql_resource import SQLResource
 from byteflow.core.contracts.interfaces import Destination, Page
-from byteflow.core.contracts.types import PageRequest, Schema, SchemaValidationResult
+from byteflow.core.contracts.types import Schema, SchemaValidationResult
 
 
 class SQLDestination(Destination):
@@ -15,14 +15,12 @@ class SQLDestination(Destination):
         resource: SQLResource,
         resource_name: str,
         primary_key: List[str],
-        update_key: str = "updated_at",
     ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
         self._resource = resource
         self._resource_name = resource_name
         self._primary_key = primary_key
-        self._update_key = update_key
 
     # ---- Destination contract ---------------------------------------------
 
@@ -60,15 +58,14 @@ class SQLDestination(Destination):
 
     def get_page(
         self,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: Optional[PageRequest],
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page:
-        return self._resource.read(
-            self._resource_name, page_begin, page_end, seek_window, self._update_key
-        )
+        return self._resource.read(begin, end, filter_field, filter_value)
 
-    def write_page(self, page: Page, seek_window: Optional[PageRequest]) -> None:
+    def write_page(self, page: Page) -> None:
         records = page.to_records()
         if not records:
             return

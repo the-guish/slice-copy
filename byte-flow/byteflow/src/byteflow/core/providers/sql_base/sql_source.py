@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from byteflow.core.providers.sql_base.sql_resource import SQLResource
 from byteflow.core.contracts.interfaces import Page, Source
 from byteflow.core.contracts.page import RecordsPage
-from byteflow.core.contracts.types import FieldType, PageRequest, Schema
+from byteflow.core.contracts.types import FieldType, Schema
 
 
 class SQLSource(Source):
@@ -15,8 +15,6 @@ class SQLSource(Source):
         self,
         resource: SQLResource,
         resource_name: str,
-        update_key: str = "updated_at",
-        seek_key: Optional[str] = None,
         include_fields: Optional[List[str]] = None,
         exclude_fields: Optional[List[str]] = None,
     ) -> None:
@@ -24,8 +22,6 @@ class SQLSource(Source):
             raise ValueError("include_fields and exclude_fields are mutually exclusive")
         self._resource = resource
         self._resource_name = resource_name
-        self._update_key = update_key
-        self._seek_key = seek_key
         self._include_fields = include_fields
         self._exclude_fields = exclude_fields
 
@@ -36,13 +32,12 @@ class SQLSource(Source):
 
     def get_page(
         self,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: Optional[PageRequest],
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page:
-        page = self._resource.read(
-            self._resource_name, page_begin, page_end, seek_window, self._update_key
-        )
+        page = self._resource.read(begin, end, filter_field, filter_value)
         if not (self._include_fields or self._exclude_fields):
             return page
         allowed = set(self._resolve_columns().keys())
@@ -62,16 +57,6 @@ class SQLSource(Source):
         all_columns = self._resource.introspect_fields(self._resource_name)
         if not all_columns:
             raise ValueError(f"resource {self._resource_name!r} has no columns")
-        if self._update_key not in all_columns:
-            raise ValueError(
-                f"cursor field {self._update_key!r} "
-                f"does not exist in resource {self._resource_name!r}"
-            )
-        if self._seek_key is not None and self._seek_key not in all_columns:
-            raise ValueError(
-                f"seek key {self._seek_key!r} "
-                f"does not exist in resource {self._resource_name!r}"
-            )
         if self._include_fields:
             missing = [f for f in self._include_fields if f not in all_columns]
             if missing:
