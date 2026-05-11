@@ -65,6 +65,7 @@ class ReplicationEngine:
                 self._state_store.set_checkpoint(new_cp)
             return new_cp
         page_begin = last_checkpoint.page_end
+
         if page_end <= page_begin:
             return last_checkpoint
         page = self._source.get_page(

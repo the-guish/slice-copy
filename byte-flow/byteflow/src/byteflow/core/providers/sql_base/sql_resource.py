@@ -98,6 +98,18 @@ class SQLResource(Resource):
         rows = [tuple(record[c] for c in columns) for record in records]
         self.executemany(sql, rows)
 
+    def update(self, record_id: Dict[str, Any], fields: Dict[str, Any]) -> None:
+        if not fields:
+            return
+        p = self.param_marker
+        set_clause = ", ".join(f"{col} = {p}" for col in fields)
+        where_clause = " AND ".join(f"{col} = {p}" for col in record_id)
+        params: List[Any] = list(fields.values()) + list(record_id.values())
+        self.execute_write(
+            f"UPDATE {self.qualify(self._resource_name)} SET {set_clause} WHERE {where_clause}",
+            params,
+        )
+
     def read(
         self,
         begin: Optional[datetime],

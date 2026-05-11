@@ -30,15 +30,17 @@ _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
     "TEXT": FieldType.STR,
     "VARCHAR": FieldType.STR,
     "CHAR": FieldType.STR,
-    "DATETIME": FieldType.STR,
-    "DATE": FieldType.STR,
-    "TIMESTAMP": FieldType.STR,
+    "DATE": FieldType.DATE,
+    "DATETIME": FieldType.DATETIME,
+    "TIMESTAMP": FieldType.DATETIME,
 }
 
 _FIELDTYPE_TO_SQLITE: Dict[FieldType, str] = {
     FieldType.INT: "INTEGER",
     FieldType.FLOAT: "REAL",
     FieldType.STR: "TEXT",
+    FieldType.DATE: "DATE",
+    FieldType.DATETIME: "DATETIME",
     FieldType.LIST: "TEXT",
     FieldType.DICT: "TEXT",
 }

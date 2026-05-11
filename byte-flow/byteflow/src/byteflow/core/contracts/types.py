@@ -14,6 +14,8 @@ class FieldType(Enum):
     INT = "int"
     FLOAT = "float"
     STR = "str"
+    DATE = "date"
+    DATETIME = "datetime"
     LIST = "list"
     DICT = "dict"
 

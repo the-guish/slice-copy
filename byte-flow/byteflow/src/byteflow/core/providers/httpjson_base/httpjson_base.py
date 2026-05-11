@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional
 
 from byteflow.core.contracts.interfaces import (
@@ -29,6 +29,8 @@ _PYTYPE_TO_FIELDTYPE: List[tuple] = [
     (bool, FieldType.INT),
     (int, FieldType.INT),
     (float, FieldType.FLOAT),
+    (datetime, FieldType.DATETIME),
+    (date, FieldType.DATE),
     (str, FieldType.STR),
     (list, FieldType.LIST),
     (dict, FieldType.DICT),
@@ -116,6 +118,21 @@ class HttpJsonResource(Resource):
             )
             with urllib.request.urlopen(req):
                 pass
+
+    def update(self, record_id: Dict[str, Any], fields: Dict[str, Any]) -> None:
+        if not fields:
+            return
+        pk_val = "__".join(str(v) for v in record_id.values())
+        url = f"{self._base_url}/{self._resource_name}/{pk_val}"
+        data = json.dumps(fields, default=str).encode()
+        req = urllib.request.Request(
+            url,
+            data=data,
+            headers={**self._auth_headers, "Content-Type": "application/json"},
+            method="PATCH",
+        )
+        with urllib.request.urlopen(req):
+            pass
 
     def read(
         self,

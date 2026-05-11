@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -27,6 +27,8 @@ _PYTYPE_TO_FIELDTYPE: List[tuple] = [
     (bool, FieldType.INT),
     (int, FieldType.INT),
     (float, FieldType.FLOAT),
+    (datetime, FieldType.DATETIME),
+    (date, FieldType.DATE),
     (str, FieldType.STR),
     (list, FieldType.LIST),
     (dict, FieldType.DICT),
@@ -120,6 +122,19 @@ class LocalJsonResource(Resource):
             path = resource_dir / _record_filename(record, primary_key)
             with path.open("w", encoding="utf-8") as fh:
                 json.dump(record, fh, default=str)
+
+    def update(self, record_id: Dict[str, Any], fields: Dict[str, Any]) -> None:
+        if not fields:
+            return
+        filename = "__".join(str(v).replace("/", "_") for v in record_id.values()) + ".json"
+        path = self._resource_dir(self._resource_name) / filename
+        if not path.is_file():
+            return
+        with path.open("r", encoding="utf-8") as fh:
+            record = json.load(fh)
+        record.update(fields)
+        with path.open("w", encoding="utf-8") as fh:
+            json.dump(record, fh, default=str)
 
     def read(
         self,

@@ -55,6 +55,9 @@ class Resource(ABC):
         filter_value: Any,
     ) -> Page: ...
 
+    @abstractmethod
+    def update(self, record_id: Dict[str, Any], fields: Dict[str, Any]) -> None: ...
+
 
 class Source(ABC):
     @abstractmethod
