@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from byteflow.core.contracts.interfaces import Page, Resource
 from byteflow.core.contracts.page import RecordsPage
-from byteflow.core.contracts.types import FieldType, PageRequest, Schema
+from byteflow.core.contracts.types import FieldType, Schema
 
 
 class SQLResource(Resource):
@@ -17,7 +17,8 @@ class SQLResource(Resource):
     DB-API 2.0 execute/executemany methods are concrete and shared.
     """
 
-    def __init__(self, schema: Optional[str] = None) -> None:
+    def __init__(self, resource_name: str, schema: Optional[str] = None) -> None:
+        self._resource_name = resource_name
         self._schema = schema
 
     def qualify(self, resource_name: str) -> str:
@@ -97,28 +98,23 @@ class SQLResource(Resource):
 
     def read(
         self,
-        resource_name: str,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: Optional[PageRequest],
-        update_key: str,
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page:
-        columns = list(self.introspect_fields(resource_name).keys())
+        columns = list(self.introspect_fields(self._resource_name).keys())
         if not columns:
             return RecordsPage([])
         p = self.param_marker
         col_list = ", ".join(columns)
         where = [
-            f"{update_key} >= {p}",
-            f"{update_key} < {p}",
+            f"{filter_field} >= {p}",
+            f"{filter_field} < {p}",
         ]
-        params: List[Any] = [page_begin, page_end]
-        if seek_window is not None:
-            where.append(f"{seek_window.seek_field} >= {p}")
-            where.append(f"{seek_window.seek_field} < {p}")
-            params.extend([seek_window.begin, seek_window.end])
+        params: List[Any] = [begin, end]
         query = (
-            f"SELECT {col_list} FROM {self.qualify(resource_name)} "
+            f"SELECT {col_list} FROM {self.qualify(self._resource_name)} "
             f"WHERE {' AND '.join(where)}"
         )
         rows = self.execute(query, params)

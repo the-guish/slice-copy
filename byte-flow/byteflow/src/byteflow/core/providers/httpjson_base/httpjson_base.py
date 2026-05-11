@@ -20,7 +20,6 @@ from byteflow.core.contracts.page import RecordsPage
 from byteflow.core.contracts.types import (
     Checkpoint,
     FieldType,
-    PageRequest,
     PipelineConfig,
     Schema,
     SchemaValidationResult,
@@ -51,24 +50,17 @@ def _to_comparable(value: Any) -> Any:
 
 def _filter_records(
     records: List[Dict[str, Any]],
-    update_key: str,
-    page_begin: datetime,
-    page_end: datetime,
-    seek_window: Optional[PageRequest],
+    filter_field: str,
+    begin: datetime,
+    end: datetime,
 ) -> List[Dict[str, Any]]:
-    begin = _to_comparable(page_begin)
-    end = _to_comparable(page_end)
-    p_begin = _to_comparable(seek_window.begin) if seek_window else None
-    p_end = _to_comparable(seek_window.end) if seek_window else None
+    begin_cmp = _to_comparable(begin)
+    end_cmp = _to_comparable(end)
     out: List[Dict[str, Any]] = []
     for record in records:
-        cursor = _to_comparable(record.get(update_key))
-        if cursor is None or not (begin < cursor <= end):
+        cursor = _to_comparable(record.get(filter_field))
+        if cursor is None or not (begin_cmp < cursor <= end_cmp):
             continue
-        if seek_window is not None:
-            key = _to_comparable(record.get(seek_window.seek_field))
-            if key is None or not (p_begin <= key < p_end):
-                continue
         out.append(record)
     return out
 
@@ -84,9 +76,10 @@ def _build_auth_headers(cfg: dict, auth_manager: Optional[AuthManager]) -> dict:
 
 class HttpJsonResource(Resource):
 
-    def __init__(self, base_url: str, auth_headers: dict) -> None:
+    def __init__(self, base_url: str, auth_headers: dict, resource_name: str) -> None:
         self._base_url = base_url.rstrip("/")
         self._auth_headers = auth_headers
+        self._resource_name = resource_name
 
     def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]:
         records = self._fetch_all(resource_name)
@@ -118,16 +111,13 @@ class HttpJsonResource(Resource):
 
     def read(
         self,
-        resource_name: str,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: Optional[PageRequest],
-        update_key: str,
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page:
-        records = self._fetch_all(resource_name)
-        return RecordsPage(
-            _filter_records(records, update_key, page_begin, page_end, seek_window)
-        )
+        records = self._fetch_all(self._resource_name)
+        return RecordsPage(_filter_records(records, filter_field, begin, end))
 
     def _fetch_all(self, resource_name: str) -> List[Dict[str, Any]]:
         url = f"{self._base_url}/{resource_name}"
@@ -147,13 +137,9 @@ class HttpJsonSource(Source):
         self,
         resource: HttpJsonResource,
         resource_name: str,
-        update_key: str = "updated_at",
-        seek_key: Optional[str] = None,
     ) -> None:
         self._resource = resource
         self._resource_name = resource_name
-        self._update_key = update_key
-        self._seek_key = seek_key
 
     def get_schema(self) -> Schema:
         fields = self._resource.introspect_fields(self._resource_name)
@@ -165,13 +151,12 @@ class HttpJsonSource(Source):
 
     def get_page(
         self,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: Optional[PageRequest],
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page:
-        return self._resource.read(
-            self._resource_name, page_begin, page_end, seek_window, self._update_key
-        )
+        return self._resource.read(begin, end, filter_field, filter_value)
 
 
 class HttpJsonDestination(Destination):
@@ -181,14 +166,12 @@ class HttpJsonDestination(Destination):
         resource: HttpJsonResource,
         resource_name: str,
         primary_key: List[str],
-        update_key: str = "updated_at",
     ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
         self._resource = resource
         self._resource_name = resource_name
         self._primary_key = primary_key
-        self._update_key = update_key
 
     def prepare(self, schema: Schema) -> None:
         self._resource.prepare(self._resource_name, schema, self._primary_key)
@@ -204,15 +187,14 @@ class HttpJsonDestination(Destination):
 
     def get_page(
         self,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: Optional[PageRequest],
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page:
-        return self._resource.read(
-            self._resource_name, page_begin, page_end, seek_window, self._update_key
-        )
+        return self._resource.read(begin, end, filter_field, filter_value)
 
-    def write_page(self, page: Page, seek_window: Optional[PageRequest]) -> None:
+    def write_page(self, page: Page) -> None:
         records = page.to_records()
         if not records:
             return
@@ -239,14 +221,13 @@ class HttpJsonIntegrationProvider(IntegrationProvider):
         src_cfg = config.source
         auth_headers = _build_auth_headers(src_cfg, auth_manager)
         resource = HttpJsonResource(
-            base_url=src_cfg["base_url"], auth_headers=auth_headers
+            base_url=src_cfg["base_url"],
+            auth_headers=auth_headers,
+            resource_name=config.resource,
         )
-        rs = config.replication_strategy
         return HttpJsonSource(
             resource=resource,
             resource_name=config.resource,
-            update_key=rs.update_key,
-            seek_key=rs.seek_key,
         )
 
     def new_destination(
@@ -255,14 +236,15 @@ class HttpJsonIntegrationProvider(IntegrationProvider):
         dst_cfg = config.destination
         auth_headers = _build_auth_headers(dst_cfg, auth_manager)
         resource = HttpJsonResource(
-            base_url=dst_cfg["base_url"], auth_headers=auth_headers
+            base_url=dst_cfg["base_url"],
+            auth_headers=auth_headers,
+            resource_name=config.resource,
         )
         rs = config.replication_strategy
         return HttpJsonDestination(
             resource=resource,
             resource_name=config.resource,
             primary_key=list(rs.primary_key),
-            update_key=rs.update_key,
         )
 
     def get_state_store(

@@ -10,7 +10,6 @@ from byteflow.core.contracts.types import (
     Checkpoint,
     FieldType,
     Format,
-    PageRequest,
     Schema,
     SchemaValidationResult,
 )
@@ -48,11 +47,10 @@ class Resource(ABC):
     @abstractmethod
     def read(
         self,
-        resource_name: str,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: PageRequest | None,
-        update_key: str,
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page: ...
 
 
@@ -63,13 +61,11 @@ class Source(ABC):
     @abstractmethod
     def get_page(
         self,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: PageRequest | None,
-    ) -> Page:
-        # Return records where page_begin < updated_at <= page_end. When
-        # seek_window is provided, also filter by the seek key range.
-        ...
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
+    ) -> Page: ...
 
 
 class Destination(ABC):
@@ -85,20 +81,14 @@ class Destination(ABC):
     @abstractmethod
     def get_page(
         self,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: PageRequest | None,
-    ) -> Page:
-        # Read records from the destination in the same shape that a Source
-        # would emit them, for select queries and reconciliation.
-        ...
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
+    ) -> Page: ...
 
     @abstractmethod
-    def write_page(
-        self,
-        page: Page,
-        seek_window: PageRequest | None,
-    ) -> None: ...
+    def write_page(self, page: Page) -> None: ...
 
 
 class StateStore(ABC):

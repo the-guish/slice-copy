@@ -18,7 +18,6 @@ from byteflow.core.contracts.page import RecordsPage
 from byteflow.core.contracts.types import (
     Checkpoint,
     FieldType,
-    PageRequest,
     PipelineConfig,
     Schema,
     SchemaValidationResult,
@@ -63,24 +62,17 @@ def _read_records(table_dir: Path) -> List[Dict[str, Any]]:
 
 def _filter_records(
     records: List[Dict[str, Any]],
-    update_key: str,
-    page_begin: datetime,
-    page_end: datetime,
-    seek_window: Optional[PageRequest],
+    filter_field: str,
+    begin: datetime,
+    end: datetime,
 ) -> List[Dict[str, Any]]:
-    begin = _to_comparable(page_begin)
-    end = _to_comparable(page_end)
-    p_begin = _to_comparable(seek_window.begin) if seek_window else None
-    p_end = _to_comparable(seek_window.end) if seek_window else None
+    begin_cmp = _to_comparable(begin)
+    end_cmp = _to_comparable(end)
     out: List[Dict[str, Any]] = []
     for record in records:
-        cursor = _to_comparable(record.get(update_key))
-        if cursor is None or not (begin <= cursor < end):
+        cursor = _to_comparable(record.get(filter_field))
+        if cursor is None or not (begin_cmp <= cursor < end_cmp):
             continue
-        if seek_window is not None:
-            key = _to_comparable(record.get(seek_window.seek_field))
-            if key is None or not (p_begin <= key < p_end):
-                continue
         out.append(record)
     return out
 
@@ -92,8 +84,9 @@ def _record_filename(record: Dict[str, Any], primary_key: List[str]) -> str:
 
 class LocalJsonResource(Resource):
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(self, data_dir: Path, resource_name: str) -> None:
         self._data_dir = Path(data_dir)
+        self._resource_name = resource_name
 
     def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]:
         records = _read_records(self._resource_dir(resource_name))
@@ -122,16 +115,13 @@ class LocalJsonResource(Resource):
 
     def read(
         self,
-        resource_name: str,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: Optional[PageRequest],
-        update_key: str,
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page:
-        records = _read_records(self._resource_dir(resource_name))
-        return RecordsPage(
-            _filter_records(records, update_key, page_begin, page_end, seek_window)
-        )
+        records = _read_records(self._resource_dir(self._resource_name))
+        return RecordsPage(_filter_records(records, filter_field, begin, end))
 
     def _resource_dir(self, resource_name: str) -> Path:
         return self._data_dir / resource_name
@@ -143,39 +133,24 @@ class LocalJsonSource(Source):
         self,
         resource: LocalJsonResource,
         resource_name: str,
-        update_key: str = "updated_at",
-        seek_key: Optional[str] = None,
     ) -> None:
         self._resource = resource
         self._resource_name = resource_name
-        self._update_key = update_key
-        self._seek_key = seek_key
 
     def get_schema(self) -> Schema:
         columns = self._resource.introspect_fields(self._resource_name)
         if not columns:
             raise ValueError(f"resource {self._resource_name!r} has no records")
-        if self._update_key not in columns:
-            raise ValueError(
-                f"cursor field {self._update_key!r} not present in "
-                f"resource {self._resource_name!r}"
-            )
-        if self._seek_key is not None and self._seek_key not in columns:
-            raise ValueError(
-                f"seek key {self._seek_key!r} not present in "
-                f"resource {self._resource_name!r}"
-            )
         return Schema(fields=columns)
 
     def get_page(
         self,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: Optional[PageRequest],
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page:
-        return self._resource.read(
-            self._resource_name, page_begin, page_end, seek_window, self._update_key
-        )
+        return self._resource.read(begin, end, filter_field, filter_value)
 
 
 class LocalJsonDestination(Destination):
@@ -185,14 +160,12 @@ class LocalJsonDestination(Destination):
         resource: LocalJsonResource,
         resource_name: str,
         primary_key: List[str],
-        update_key: str = "updated_at",
     ) -> None:
         if not primary_key:
             raise ValueError("primary_key must contain at least one column")
         self._resource = resource
         self._resource_name = resource_name
         self._primary_key = primary_key
-        self._update_key = update_key
 
     def prepare(self, schema: Schema) -> None:
         self._resource.prepare(self._resource_name, schema, self._primary_key)
@@ -202,23 +175,20 @@ class LocalJsonDestination(Destination):
         if missing:
             return SchemaValidationResult(
                 valid=False,
-                message=(
-                    f"primary key columns {missing} not present in " "source schema"
-                ),
+                message=f"primary key columns {missing} not present in source schema",
             )
         return SchemaValidationResult(valid=True)
 
     def get_page(
         self,
-        page_begin: datetime,
-        page_end: datetime,
-        seek_window: Optional[PageRequest],
+        begin: datetime,
+        end: datetime,
+        filter_field: str,
+        filter_value: Any,
     ) -> Page:
-        return self._resource.read(
-            self._resource_name, page_begin, page_end, seek_window, self._update_key
-        )
+        return self._resource.read(begin, end, filter_field, filter_value)
 
-    def write_page(self, page: Page, seek_window: Optional[PageRequest]) -> None:
+    def write_page(self, page: Page) -> None:
         records = page.to_records()
         if not records:
             return
@@ -272,24 +242,27 @@ class LocalJsonIntegrationProvider(IntegrationProvider):
         self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Source:
         rs = config.replication_strategy
-        resource = LocalJsonResource(data_dir=Path(config.source["data_dir"]))
+        resource = LocalJsonResource(
+            data_dir=Path(config.source["data_dir"]),
+            resource_name=config.resource,
+        )
         return LocalJsonSource(
             resource=resource,
             resource_name=config.resource,
-            update_key=rs.update_key,
-            seek_key=rs.seek_key,
         )
 
     def new_destination(
         self, config: PipelineConfig, auth_manager: AuthManager | None
     ) -> Destination:
         rs = config.replication_strategy
-        resource = LocalJsonResource(data_dir=Path(config.destination["data_dir"]))
+        resource = LocalJsonResource(
+            data_dir=Path(config.destination["data_dir"]),
+            resource_name=config.resource,
+        )
         return LocalJsonDestination(
             resource=resource,
             resource_name=config.resource,
             primary_key=list(rs.primary_key),
-            update_key=rs.update_key,
         )
 
     def get_state_store(
