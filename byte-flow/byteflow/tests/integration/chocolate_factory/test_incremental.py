@@ -51,8 +51,8 @@ SEED_RECORDS: List[Dict[str, Any]] = [
         "customer_id": 200,
         "ordered_date": "2026-04-20 10:00:00",
         "amount": 29.99,
-        "updated_at": "2026-04-20 10:00:00",
-        "created_at": "2026-04-20 10:00:00",
+        "updated_at": "2026-04-20 00:00:00",
+        "created_at": "2026-04-20 00:00:00",
     },
     {
         "order_id": 3,

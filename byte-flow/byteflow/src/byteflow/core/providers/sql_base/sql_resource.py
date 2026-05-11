@@ -109,8 +109,8 @@ class SQLResource(Resource):
         p = self.param_marker
         col_list = ", ".join(columns)
         where = [
-            f"{update_key} > {p}",
-            f"{update_key} <= {p}",
+            f"{update_key} >= {p}",
+            f"{update_key} < {p}",
         ]
         params: List[Any] = [page_begin, page_end]
         if seek_window is not None:
