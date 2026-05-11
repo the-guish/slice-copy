@@ -75,7 +75,7 @@ def _filter_records(
     out: List[Dict[str, Any]] = []
     for record in records:
         cursor = _to_comparable(record.get(update_key))
-        if cursor is None or not (begin < cursor <= end):
+        if cursor is None or not (begin <= cursor < end):
             continue
         if seek_window is not None:
             key = _to_comparable(record.get(seek_window.seek_field))
