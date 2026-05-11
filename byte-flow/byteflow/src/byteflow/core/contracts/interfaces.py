@@ -34,7 +34,9 @@ class Resource(ABC):
     def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]: ...
 
     @abstractmethod
-    def prepare(self, resource_name: str, schema: Schema, primary_key: List[str]) -> None: ...
+    def prepare(
+        self, resource_name: str, schema: Schema, primary_key: List[str]
+    ) -> None: ...
 
     @abstractmethod
     def upsert(

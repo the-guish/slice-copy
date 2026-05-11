@@ -95,7 +95,9 @@ class LocalJsonResource(Resource):
         sample = records[0]
         return {k: _infer_field_type(v) for k, v in sample.items()}
 
-    def prepare(self, resource_name: str, schema: Schema, primary_key: List[str]) -> None:
+    def prepare(
+        self, resource_name: str, schema: Schema, primary_key: List[str]
+    ) -> None:
         self._resource_dir(resource_name).mkdir(parents=True, exist_ok=True)
 
     def upsert(

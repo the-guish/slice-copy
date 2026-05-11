@@ -46,7 +46,9 @@ _FIELDTYPE_TO_SQLITE: Dict[FieldType, str] = {
 
 class SQLiteResource(SQLResource):
 
-    def __init__(self, db_path: str, resource_name: str, schema: Optional[str] = None) -> None:
+    def __init__(
+        self, db_path: str, resource_name: str, schema: Optional[str] = None
+    ) -> None:
         super().__init__(resource_name=resource_name, schema=schema)
         self._db_path = db_path
 
@@ -76,7 +78,9 @@ class SQLiteResource(SQLResource):
             columns[name] = field_type
         return columns
 
-    def prepare(self, resource_name: str, schema: Schema, primary_key: List[str]) -> None:
+    def prepare(
+        self, resource_name: str, schema: Schema, primary_key: List[str]
+    ) -> None:
         col_defs = [
             f"{name} {_FIELDTYPE_TO_SQLITE[ft]}" for name, ft in schema.fields.items()
         ]

@@ -87,7 +87,9 @@ class HttpJsonResource(Resource):
             return {}
         return {k: _infer_field_type(v) for k, v in records[0].items()}
 
-    def prepare(self, resource_name: str, schema: Schema, primary_key: List[str]) -> None:
+    def prepare(
+        self, resource_name: str, schema: Schema, primary_key: List[str]
+    ) -> None:
         pass
 
     def upsert(
