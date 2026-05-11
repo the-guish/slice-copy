@@ -32,9 +32,9 @@ class SQLSource(Source):
 
     def get_page(
         self,
-        begin: datetime,
-        end: datetime,
-        filter_field: str,
+        begin: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        filter_field: str = "",
     ) -> Page:
         page = self._resource.read(begin, end, filter_field, None)
         if not (self._include_fields or self._exclude_fields):

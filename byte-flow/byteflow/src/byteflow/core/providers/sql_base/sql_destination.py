@@ -58,9 +58,9 @@ class SQLDestination(Destination):
 
     def get_page(
         self,
-        begin: datetime,
-        end: datetime,
-        filter_field: str,
+        begin: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        filter_field: str = "",
     ) -> Page:
         return self._resource.read(begin, end, filter_field, None)
 

@@ -100,8 +100,8 @@ class SQLResource(Resource):
 
     def read(
         self,
-        begin: datetime,
-        end: datetime,
+        begin: Optional[datetime],
+        end: Optional[datetime],
         filter_field: str,
         filter_value: Any,
     ) -> Page:
@@ -110,14 +110,19 @@ class SQLResource(Resource):
             return RecordsPage([])
         p = self.param_marker
         col_list = ", ".join(columns)
-        where = [
-            f"{filter_field} >= {p}",
-            f"{filter_field} < {p}",
-        ]
-        params: List[Any] = [begin, end]
+        where: List[str] = []
+        params: List[Any] = []
+        if begin is not None:
+            where.append(f"{filter_field} >= {p}")
+            params.append(begin)
+        if end is not None:
+            where.append(f"{filter_field} < {p}")
+            params.append(end)
+        table = self.qualify(self._resource_name)
         query = (
-            f"SELECT {col_list} FROM {self.qualify(self._resource_name)} "
-            f"WHERE {' AND '.join(where)}"
+            f"SELECT {col_list} FROM {table} WHERE {' AND '.join(where)}"
+            if where
+            else f"SELECT {col_list} FROM {table}"
         )
         rows = self.execute(query, params)
         return RecordsPage([dict(zip(columns, row)) for row in rows])

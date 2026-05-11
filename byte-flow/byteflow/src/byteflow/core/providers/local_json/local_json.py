@@ -63,15 +63,21 @@ def _read_records(table_dir: Path) -> List[Dict[str, Any]]:
 def _filter_records(
     records: List[Dict[str, Any]],
     filter_field: str,
-    begin: datetime,
-    end: datetime,
+    begin: Optional[datetime],
+    end: Optional[datetime],
 ) -> List[Dict[str, Any]]:
-    begin_cmp = _to_comparable(begin)
-    end_cmp = _to_comparable(end)
+    if begin is None and end is None:
+        return list(records)
+    begin_cmp = _to_comparable(begin) if begin is not None else None
+    end_cmp = _to_comparable(end) if end is not None else None
     out: List[Dict[str, Any]] = []
     for record in records:
         cursor = _to_comparable(record.get(filter_field))
-        if cursor is None or not (begin_cmp <= cursor < end_cmp):
+        if cursor is None:
+            continue
+        if begin_cmp is not None and cursor < begin_cmp:
+            continue
+        if end_cmp is not None and cursor >= end_cmp:
             continue
         out.append(record)
     return out
@@ -117,8 +123,8 @@ class LocalJsonResource(Resource):
 
     def read(
         self,
-        begin: datetime,
-        end: datetime,
+        begin: Optional[datetime],
+        end: Optional[datetime],
         filter_field: str,
         filter_value: Any,
     ) -> Page:
@@ -147,9 +153,9 @@ class LocalJsonSource(Source):
 
     def get_page(
         self,
-        begin: datetime,
-        end: datetime,
-        filter_field: str,
+        begin: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        filter_field: str = "",
     ) -> Page:
         return self._resource.read(begin, end, filter_field, None)
 
@@ -182,9 +188,9 @@ class LocalJsonDestination(Destination):
 
     def get_page(
         self,
-        begin: datetime,
-        end: datetime,
-        filter_field: str,
+        begin: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        filter_field: str = "",
     ) -> Page:
         return self._resource.read(begin, end, filter_field, None)
 

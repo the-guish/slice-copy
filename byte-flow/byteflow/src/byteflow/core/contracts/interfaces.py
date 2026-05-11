@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from byteflow.core.contracts.types import PipelineConfig
 
@@ -49,8 +49,8 @@ class Resource(ABC):
     @abstractmethod
     def read(
         self,
-        begin: datetime,
-        end: datetime,
+        begin: Optional[datetime],
+        end: Optional[datetime],
         filter_field: str,
         filter_value: Any,
     ) -> Page: ...
@@ -63,9 +63,9 @@ class Source(ABC):
     @abstractmethod
     def get_page(
         self,
-        begin: datetime,
-        end: datetime,
-        filter_field: str,
+        begin: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        filter_field: str = "",
     ) -> Page: ...
 
 
@@ -82,9 +82,9 @@ class Destination(ABC):
     @abstractmethod
     def get_page(
         self,
-        begin: datetime,
-        end: datetime,
-        filter_field: str,
+        begin: Optional[datetime] = None,
+        end: Optional[datetime] = None,
+        filter_field: str = "",
     ) -> Page: ...
 
     @abstractmethod

@@ -83,7 +83,7 @@ def seed_state(*order_ids: int) -> List[Dict[str, Any]]:
 
 
 def _read_destination_sorted(destination: Destination) -> List[Dict[str, Any]]:
-    records = destination.get_page(WIDE_BEGIN, WIDE_END, "updated_at").to_records()
+    records = destination.get_page().to_records()
     return sorted(records, key=lambda r: r["order_id"])
 
 
