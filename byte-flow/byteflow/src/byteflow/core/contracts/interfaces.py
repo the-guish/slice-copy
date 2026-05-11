@@ -64,7 +64,6 @@ class Source(ABC):
         begin: datetime,
         end: datetime,
         filter_field: str,
-        filter_value: Any,
     ) -> Page: ...
 
 
@@ -84,7 +83,6 @@ class Destination(ABC):
         begin: datetime,
         end: datetime,
         filter_field: str,
-        filter_value: Any,
     ) -> Page: ...
 
     @abstractmethod

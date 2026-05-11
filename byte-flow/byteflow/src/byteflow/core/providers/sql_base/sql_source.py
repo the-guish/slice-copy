@@ -35,9 +35,8 @@ class SQLSource(Source):
         begin: datetime,
         end: datetime,
         filter_field: str,
-        filter_value: Any,
     ) -> Page:
-        page = self._resource.read(begin, end, filter_field, filter_value)
+        page = self._resource.read(begin, end, filter_field, None)
         if not (self._include_fields or self._exclude_fields):
             return page
         allowed = set(self._resolve_columns().keys())

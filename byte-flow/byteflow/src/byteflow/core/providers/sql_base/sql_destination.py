@@ -61,9 +61,8 @@ class SQLDestination(Destination):
         begin: datetime,
         end: datetime,
         filter_field: str,
-        filter_value: Any,
     ) -> Page:
-        return self._resource.read(begin, end, filter_field, filter_value)
+        return self._resource.read(begin, end, filter_field, None)
 
     def write_page(self, page: Page) -> None:
         records = page.to_records()

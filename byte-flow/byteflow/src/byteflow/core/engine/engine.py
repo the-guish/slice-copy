@@ -72,7 +72,7 @@ class ReplicationEngine:
         if page_end <= page_begin:
             return last_checkpoint
         page = self._source.get_page(
-            page_begin, page_end, self._config.replication_strategy.update_key, None
+            page_begin, page_end, self._config.replication_strategy.update_key
         )
         if dry_run:
             return last_checkpoint
@@ -145,7 +145,6 @@ class ReplicationEngine:
             seek_window.begin,
             seek_window.end,
             seek_window.seek_field,
-            None,
         )
         if dry_run:
             return last_checkpoint
