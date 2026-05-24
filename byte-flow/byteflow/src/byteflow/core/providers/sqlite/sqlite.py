@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from byteflow.core.providers.sql_base.sql_resource import SQLResource
@@ -10,6 +11,7 @@ from byteflow.core.contracts.interfaces import (
     AuthManager,
     Destination,
     IntegrationProvider,
+    Page,
     Source,
     StateStore,
 )
@@ -109,6 +111,23 @@ class SQLiteResource(SQLResource):
         return (
             f"INSERT INTO {self.qualify(resource_name)} ({cols_csv}) VALUES ({placeholders}) "
             f"ON CONFLICT({pk_csv}) {on_conflict}"
+        )
+
+    def read(
+        self,
+        begin: Optional[datetime],
+        end: Optional[datetime],
+        filter_field: str,
+        filter_value: Any,
+    ) -> Page:
+        # Validate tz-aware UTC via the base class, then strip tzinfo
+        # for SQLite's text-based datetime comparison.
+        self._validate_utc_params(begin, end)
+        return self._execute_read(
+            begin.replace(tzinfo=None) if begin is not None else None,
+            end.replace(tzinfo=None) if end is not None else None,
+            filter_field,
+            filter_value,
         )
 
 

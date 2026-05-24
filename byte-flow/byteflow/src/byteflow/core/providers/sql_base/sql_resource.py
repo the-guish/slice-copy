@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from byteflow.core.contracts.interfaces import Page, Resource
@@ -111,6 +111,26 @@ class SQLResource(Resource):
         )
 
     def read(
+        self,
+        begin: Optional[datetime],
+        end: Optional[datetime],
+        filter_field: str,
+        filter_value: Any,
+    ) -> Page:
+        self._validate_utc_params(begin, end)
+        return self._execute_read(begin, end, filter_field, filter_value)
+
+    def _validate_utc_params(
+        self, begin: Optional[datetime], end: Optional[datetime]
+    ) -> None:
+        for label, dt in (("begin", begin), ("end", end)):
+            if dt is not None:
+                if dt.tzinfo is None or dt.utcoffset() != timezone.utc.utcoffset(None):
+                    raise ValueError(
+                        f"{label} must be a UTC-aware datetime, got {dt!r}"
+                    )
+
+    def _execute_read(
         self,
         begin: Optional[datetime],
         end: Optional[datetime],
