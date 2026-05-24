@@ -65,9 +65,9 @@ def _filter_records(
         cursor = _to_comparable(record.get(filter_field))
         if cursor is None:
             continue
-        if begin_cmp is not None and cursor <= begin_cmp:
+        if begin_cmp is not None and cursor < begin_cmp:
             continue
-        if end_cmp is not None and cursor > end_cmp:
+        if end_cmp is not None and cursor >= end_cmp:
             continue
         out.append(record)
     return out

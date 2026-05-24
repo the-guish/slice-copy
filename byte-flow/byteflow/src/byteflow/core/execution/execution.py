@@ -128,11 +128,16 @@ def _build_pipeline_config(pipeline: str, config: Dict[str, Any]) -> PipelineCon
     if isinstance(seek_from, str):
         seek_from = datetime.fromisoformat(seek_from)
     seek_time_span = rs.get("seek_time_span")
+    seek_key = rs.get("seek_key")
+    if seek_key is not None and seek_time_span is None:
+        raise ValueError(
+            f"pipeline '{pipeline}': seek_time_span is required when seek_key is set"
+        )
     replication_strategy = ReplicationStrategy(
         primary_key=list(rs["primary_key"]),
         seek_from=seek_from,
         update_key=rs.get("update_key", "updated_at"),
-        seek_key=rs.get("seek_key"),
+        seek_key=seek_key,
         seek_time_span=(str(seek_time_span) if seek_time_span is not None else None),
     )
     return PipelineConfig(

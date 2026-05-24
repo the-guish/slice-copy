@@ -2,32 +2,6 @@
 
 ## P0 — Critical Bugs
 
-### 1. Records at exactly `seek_from` are permanently lost
-
-**Files**: `engine.py` (full backfill), `sql_resource.py`, `local_json.py`, `httpjson_base.py`
-
-The first backfill page uses `page_begin = seek_from`. Every source filters with strict `>` on `update_key`:
-
-- SQL: `WHERE update_key > ?`
-- local_json / httpjson: `not (begin < cursor <= end)`
-
-Records where `updated_at == seek_from` satisfy neither `update_key > seek_from` (backfill) nor `update_key > incremental_anchor` (incremental), so they are **silently and permanently skipped**.
-
-**Fix**: Use `>=` for the initial backfill boundary (when `last_checkpoint is None`). Destination upsert handles any resulting duplicates.
-
----
-
-### 2. Integer seek-window backfill never terminates
-
-**File**: `engine.py`, `_next_int_seek_window()`
-
-Unlike `_next_date_seek_window()`, which returns `None` when `begin >= project_end()`, the integer variant **always** returns a `PageRequest`. Since `_run_windowed_backfill` only stops when the seek window is `None`, integer-keyed backfill runs forever, processing empty pages indefinitely.
-
-Additionally, integer windows always start from `begin = 0`, ignoring `seek_from` (which is a `datetime` — type mismatch).
-
-**Fix**: Add a termination condition. Require an integer `seek_from` or a separate `seek_start` config field for integer keys.
-
----
 
 ### 3. `get_state_store` crashes — reads `auth_manager.db_path` when `auth_manager` is `None`
 

@@ -29,12 +29,14 @@ class ReplicationEngine:
         config: PipelineConfig,
         state_store: StateStore,
         now_fn: Optional[Callable[[], datetime]] = None,
+        incremental_overlap_seconds: float = 120.0
     ) -> None:
         self._source = source
         self._destination = destination
         self._config = config
         self._state_store = state_store
         self._now_fn = now_fn or datetime.utcnow
+        self._incremental_overlap_seconds = incremental_overlap_seconds
 
     # ---- public API --------------------------------------------------------
 
@@ -51,7 +53,6 @@ class ReplicationEngine:
         # TODO: only call prepare when there is no previous checkpoint records
         self._destination.prepare(self._source.get_schema())
         self.validate_schema()
-        page_end = self._now_fn()
         last_checkpoint = self._state_store.get_checkpoint(
             self._config.pipeline_id, "incremental"
         )
@@ -59,17 +60,24 @@ class ReplicationEngine:
             new_cp = Checkpoint(
                 pipeline_id=self._config.pipeline_id,
                 mode="incremental",
-                page_end=page_end,
+                page_end=self._now_fn(),
             )
             if not dry_run:
                 self._state_store.set_checkpoint(new_cp)
             return new_cp
-        page_begin = last_checkpoint.page_end
+        page_begin = last_checkpoint.page_end - timedelta(seconds=self._incremental_overlap_seconds)
 
-        if page_end <= page_begin:
-            return last_checkpoint
+        if self._config.replication_strategy.seek_time_span:
+            # when the dataset is big, user would have chosen seek_key and seek_time_span
+            # we need to put a cap, in case incremental has not been running on time, and needs to catchup
+            page_end = min(_advance_date(last_checkpoint.page_end, self._config.replication_strategy.seek_time_span), self._now_fn())
+        else:
+            page_end = self._now_fn()
+
         page = self._source.get_page(
-            page_begin, page_end, self._config.replication_strategy.update_key
+            begin=page_begin,
+            end=page_end,
+            filter_field=self._config.replication_strategy.update_key
         )
         if dry_run:
             return last_checkpoint
