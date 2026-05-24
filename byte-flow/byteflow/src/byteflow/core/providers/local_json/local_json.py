@@ -42,12 +42,16 @@ def _infer_field_type(value: Any) -> FieldType:
     return FieldType.STR
 
 
-def _to_comparable(value: Any) -> Any:
-    # Match Python's default str(datetime) so values that the destination
-    # writes via json.dump(default=str) round-trip correctly.
-    if isinstance(value, datetime):
-        return value.isoformat(sep=" ")
-    return value
+def _parse_datetime(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    try:
+        dt = datetime.fromisoformat(value)
+    except (ValueError, TypeError):
+        return value
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _read_records(table_dir: Path) -> List[Dict[str, Any]]:
@@ -58,7 +62,8 @@ def _read_records(table_dir: Path) -> List[Dict[str, Any]]:
         if path.suffix != ".json" or not path.is_file():
             continue
         with path.open("r", encoding="utf-8") as fh:
-            records.append(json.load(fh))
+            raw = json.load(fh)
+        records.append({k: _parse_datetime(v) for k, v in raw.items()})
     return records
 
 
@@ -70,16 +75,14 @@ def _filter_records(
 ) -> List[Dict[str, Any]]:
     if begin is None and end is None:
         return list(records)
-    begin_cmp = _to_comparable(begin) if begin is not None else None
-    end_cmp = _to_comparable(end) if end is not None else None
     out: List[Dict[str, Any]] = []
     for record in records:
-        cursor = _to_comparable(record.get(filter_field))
+        cursor = record.get(filter_field)
         if cursor is None:
             continue
-        if begin_cmp is not None and cursor < begin_cmp:
+        if begin is not None and cursor < begin:
             continue
-        if end_cmp is not None and cursor >= end_cmp:
+        if end is not None and cursor >= end:
             continue
         out.append(record)
     return out
@@ -231,20 +234,20 @@ class LocalJsonStateStore(StateStore):
         return Checkpoint(
             pipeline_id=data["pipeline_id"],
             mode=data["mode"],
-            page_end=datetime.fromisoformat(data["page_end"]),
+            page_end=_parse_datetime(data["page_end"]),
             seek_key_value=data.get("seek_key_value"),
             seek_from=(
-                datetime.fromisoformat(data["seek_from"])
+                _parse_datetime(data["seek_from"])
                 if data.get("seek_from")
                 else None
             ),
             seek_to=(
-                datetime.fromisoformat(data["seek_to"])
+                _parse_datetime(data["seek_to"])
                 if data.get("seek_to")
                 else None
             ),
             updated_at=(
-                datetime.fromisoformat(data["updated_at"])
+                _parse_datetime(data["updated_at"])
                 if data.get("updated_at")
                 else None
             ),
