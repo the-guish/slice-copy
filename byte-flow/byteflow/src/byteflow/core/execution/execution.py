@@ -124,7 +124,7 @@ def _load_config(config_dir: Path, pipeline: str) -> Dict[str, Any]:
 
 def _build_pipeline_config(pipeline: str, config: Dict[str, Any]) -> PipelineConfig:
     rs = config["replication_strategy"]
-    seek_from = rs["seek_from"]
+    seek_from = rs["backfill_seek_from"]
     if isinstance(seek_from, str):
         seek_from = datetime.fromisoformat(seek_from)
     seek_time_span = rs.get("seek_time_span")
@@ -135,7 +135,7 @@ def _build_pipeline_config(pipeline: str, config: Dict[str, Any]) -> PipelineCon
         )
     replication_strategy = ReplicationStrategy(
         primary_key=list(rs["primary_key"]),
-        seek_from=seek_from,
+        backfill_seek_from=seek_from,
         update_key=rs.get("update_key", "updated_at"),
         seek_key=seek_key,
         seek_time_span=(str(seek_time_span) if seek_time_span is not None else None),

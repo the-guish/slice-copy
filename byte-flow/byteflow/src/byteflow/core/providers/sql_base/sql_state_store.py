@@ -8,7 +8,7 @@ from byteflow.core.contracts.interfaces import StateStore
 from byteflow.core.contracts.types import Checkpoint, FieldType, Schema
 
 _TABLE = "byteflow_checkpoints"
-_COLUMNS = ["pipeline_id", "mode", "page_end", "seek_key_value", "updated_at"]
+_COLUMNS = ["pipeline_id", "mode", "page_end", "seek_key_value", "seek_from", "seek_to", "updated_at"]
 _PK = ["pipeline_id", "mode"]
 _SCHEMA = Schema(
     fields={
@@ -16,6 +16,8 @@ _SCHEMA = Schema(
         "mode": FieldType.STR,
         "page_end": FieldType.STR,
         "seek_key_value": FieldType.STR,
+        "seek_from": FieldType.STR,
+        "seek_to": FieldType.STR,
         "updated_at": FieldType.STR,
     }
 )
@@ -30,7 +32,7 @@ class StateStoreSQL(StateStore):
     def get_checkpoint(self, pipeline_id: str, mode: str) -> Optional[Checkpoint]:
         p = self._resource.param_marker
         rows = self._resource.execute(
-            f"SELECT pipeline_id, mode, page_end, seek_key_value, updated_at "
+            f"SELECT pipeline_id, mode, page_end, seek_key_value, seek_from, seek_to, updated_at "
             f"FROM {self._resource.qualify(_TABLE)} WHERE pipeline_id = {p} AND mode = {p}",
             [pipeline_id, mode],
         )
@@ -42,7 +44,9 @@ class StateStoreSQL(StateStore):
             mode=row[1],
             page_end=datetime.fromisoformat(row[2]),
             seek_key_value=row[3],
-            updated_at=datetime.fromisoformat(row[4]) if row[4] else None,
+            seek_from=datetime.fromisoformat(row[4]) if row[4] else None,
+            seek_to=datetime.fromisoformat(row[5]) if row[5] else None,
+            updated_at=datetime.fromisoformat(row[6]) if row[6] else None,
         )
 
     def set_checkpoint(self, checkpoint: Checkpoint) -> None:
@@ -55,6 +59,8 @@ class StateStoreSQL(StateStore):
                 checkpoint.mode,
                 checkpoint.page_end.isoformat(),
                 checkpoint.seek_key_value,
+                checkpoint.seek_from.isoformat() if checkpoint.seek_from else None,
+                checkpoint.seek_to.isoformat() if checkpoint.seek_to else None,
                 now,
             ],
         )

@@ -74,6 +74,7 @@ engine.run_backfill()
 Fills in historical data from `seek_from` forward, one seek window at a time.
 
 - **Requires** an existing incremental checkpoint — backfill always trails behind incremental to guarantee no gaps.
+- **Upper bound**: backfill targets up to the timestamp the incremental mode was called for the very first time.
 - Supports two strategies:
   - **Full** (no `seek_key`): reads the full historical range `[seek_from, projected_end)` in one page.
   - **Windowed** (`seek_key` + `seek_time_span`): advances one datetime window per invocation (e.g., one day at a time), enabling safe restarts and bounded memory usage.

@@ -233,6 +233,16 @@ class LocalJsonStateStore(StateStore):
             mode=data["mode"],
             page_end=datetime.fromisoformat(data["page_end"]),
             seek_key_value=data.get("seek_key_value"),
+            seek_from=(
+                datetime.fromisoformat(data["seek_from"])
+                if data.get("seek_from")
+                else None
+            ),
+            seek_to=(
+                datetime.fromisoformat(data["seek_to"])
+                if data.get("seek_to")
+                else None
+            ),
             updated_at=(
                 datetime.fromisoformat(data["updated_at"])
                 if data.get("updated_at")
@@ -246,6 +256,8 @@ class LocalJsonStateStore(StateStore):
             "mode": checkpoint.mode,
             "page_end": checkpoint.page_end.isoformat(),
             "seek_key_value": checkpoint.seek_key_value,
+            "seek_from": checkpoint.seek_from.isoformat() if checkpoint.seek_from else None,
+            "seek_to": checkpoint.seek_to.isoformat() if checkpoint.seek_to else None,
             "updated_at": datetime.utcnow().isoformat(),
         }
         with self._path(checkpoint.pipeline_id, checkpoint.mode).open(

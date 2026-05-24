@@ -11,17 +11,6 @@ The README Quick Start passes `state_store_config={"db_path": "..."}` with no `s
 
 **Fix**: Read `db_path` / `data_dir` from the `config` dict, falling back to `auth_manager` only when present.
 
----
-
-## P1 — Data Integrity Issues
-
-### 4. Transaction-visibility gap — concurrent commits permanently skipped
-
-**File**: `engine.py`, `run_incremental()`
-
-The engine captures `page_end = now()` **before** querying the source. If a source transaction commits a record with `updated_at <= page_end` between the timestamp capture and the query execution, that record is invisible to the query. On the next run, `page_begin = page_end`, so `updated_at > page_end` excludes it permanently.
-
-**Mitigation**: Subtract a small lookback window from `page_begin` (e.g., 30 seconds) and rely on destination upsert for dedup. Document this as a tunable parameter.
 
 ---
 

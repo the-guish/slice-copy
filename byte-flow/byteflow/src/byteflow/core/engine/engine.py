@@ -57,10 +57,12 @@ class ReplicationEngine:
             self._config.pipeline_id, "incremental"
         )
         if last_checkpoint is None:
+            now = self._now_fn()
             new_cp = Checkpoint(
                 pipeline_id=self._config.pipeline_id,
                 mode="incremental",
-                page_end=self._now_fn(),
+                page_end=now,
+                seek_from=now,
             )
             if not dry_run:
                 self._state_store.set_checkpoint(new_cp)
@@ -86,6 +88,7 @@ class ReplicationEngine:
             pipeline_id=self._config.pipeline_id,
             mode="incremental",
             page_end=page_end,
+            seek_from=last_checkpoint.seek_from,
         )
         self._state_store.set_checkpoint(new_cp)
         return new_cp
@@ -106,26 +109,33 @@ class ReplicationEngine:
             self._config.pipeline_id, "backfill"
         )
         if self._config.replication_strategy.seek_key is None:
-            return self._run_full_backfill(last_checkpoint, dry_run)
-        return self._run_windowed_backfill(last_checkpoint, dry_run)
+            return self._run_full_backfill(last_checkpoint, incremental_cp, dry_run)
+        return self._run_windowed_backfill(last_checkpoint, incremental_cp, dry_run)
 
     # ---- internals ---------------------------------------------------------
 
     def _run_full_backfill(
         self,
         last_checkpoint: Optional[Checkpoint],
+        incremental_cp: Checkpoint,
         dry_run: bool,
     ) -> Optional[Checkpoint]:
-        page_begin = (
-            last_checkpoint.page_end
-            if last_checkpoint
-            else self._config.replication_strategy.seek_from
-        )
-        page_end = self._project_end()
-        if page_begin >= page_end:
+        if last_checkpoint:
+            assert last_checkpoint.seek_from is not None
+            assert last_checkpoint.seek_to is not None
+            seek_from = last_checkpoint.seek_from
+            seek_to = last_checkpoint.seek_to
+            page_begin = last_checkpoint.page_end
+        else:
+            seek_from = self._config.replication_strategy.backfill_seek_from
+            seek_to = incremental_cp.page_end
+            page_begin = seek_from
+
+        if page_begin >= seek_to:
             return last_checkpoint
+        page_end = min(self._project_end(), seek_to)
         page = self._source.get_page(
-            page_begin, page_end, self._config.replication_strategy.seek_key, None
+            page_begin, page_end, self._config.replication_strategy.update_key
         )
         if dry_run:
             return last_checkpoint
@@ -134,6 +144,8 @@ class ReplicationEngine:
             pipeline_id=self._config.pipeline_id,
             mode="backfill",
             page_end=page_end,
+            seek_from=seek_from,
+            seek_to=seek_to,
         )
         self._state_store.set_checkpoint(new_cp)
         return new_cp
@@ -141,9 +153,20 @@ class ReplicationEngine:
     def _run_windowed_backfill(
         self,
         last_checkpoint: Optional[Checkpoint],
+        incremental_cp: Checkpoint,
         dry_run: bool,
     ) -> Optional[Checkpoint]:
-        seek_window = self._compute_next_seek_window(last_checkpoint)
+        seek_to: datetime = (
+            last_checkpoint.seek_to
+            if last_checkpoint and last_checkpoint.seek_to is not None
+            else incremental_cp.page_end
+        )
+        seek_from: datetime = (
+            last_checkpoint.seek_from
+            if last_checkpoint and last_checkpoint.seek_from is not None
+            else self._config.replication_strategy.backfill_seek_from
+        )
+        seek_window = self._compute_next_seek_window(last_checkpoint, seek_to)
         if seek_window is None:
             return last_checkpoint
         page = self._source.get_page(
@@ -154,7 +177,7 @@ class ReplicationEngine:
         if dry_run:
             return last_checkpoint
         self._destination.write_page(page)
-        new_cp = self._checkpoint_for_seek_window(seek_window)
+        new_cp = self._checkpoint_for_seek_window(seek_window, seek_from, seek_to)
         self._state_store.set_checkpoint(new_cp)
         return new_cp
 
@@ -166,25 +189,29 @@ class ReplicationEngine:
         return now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
 
     def _compute_next_seek_window(
-        self, last_checkpoint: Optional[Checkpoint]
+        self, last_checkpoint: Optional[Checkpoint], seek_to: datetime
     ) -> Optional[PageRequest]:
         strategy = self._config.replication_strategy
         assert strategy.seek_key is not None
-        return self._next_date_seek_window(strategy, last_checkpoint)
+        assert strategy.seek_time_span is not None
+        return self._next_date_seek_window(strategy, last_checkpoint, seek_to)
 
     def _next_date_seek_window(
         self,
         strategy: ReplicationStrategy,
         last_checkpoint: Optional[Checkpoint],
+        seek_to: datetime,
     ) -> Optional[PageRequest]:
         begin = (
             last_checkpoint.page_end
             if last_checkpoint
-            else self._config.replication_strategy.seek_from
+            else self._config.replication_strategy.backfill_seek_from
         )
-        if begin >= self._project_end():
+        if begin >= seek_to:
             return None
-        end = _advance_date(begin, strategy.seek_time_span)
+        assert strategy.seek_time_span is not None
+        assert strategy.seek_key is not None
+        end = min(_advance_date(begin, strategy.seek_time_span), seek_to)
         return PageRequest(
             seek_field=strategy.seek_key,
             begin=begin,
@@ -192,12 +219,14 @@ class ReplicationEngine:
             key_value=_date_seek_window_label(begin, strategy.seek_time_span),
         )
 
-    def _checkpoint_for_seek_window(self, seek_window: PageRequest) -> Checkpoint:
+    def _checkpoint_for_seek_window(self, seek_window: PageRequest, seek_from: datetime, seek_to: datetime) -> Checkpoint:
         return Checkpoint(
             pipeline_id=self._config.pipeline_id,
             mode="backfill",
             page_end=seek_window.end,
             seek_key_value=seek_window.key_value,
+            seek_from=seek_from,
+            seek_to=seek_to,
         )
 
 

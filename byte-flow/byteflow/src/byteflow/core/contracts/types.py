@@ -46,13 +46,15 @@ class Checkpoint:
     mode: str
     page_end: datetime
     seek_key_value: str | None = None
+    seek_from: datetime | None = None
+    seek_to: datetime | None = None
     updated_at: datetime | None = None
 
 
 @dataclass(frozen=True)
 class ReplicationStrategy:
     primary_key: List[str]
-    seek_from: datetime
+    backfill_seek_from: datetime
     update_key: str = "updated_at"
     seek_key: Optional[str] = None
     seek_time_span: Optional[str] = None

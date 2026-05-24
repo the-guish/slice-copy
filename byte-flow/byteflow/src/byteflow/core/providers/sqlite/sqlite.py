@@ -145,6 +145,8 @@ class SQLiteIntegrationProvider(IntegrationProvider):
     def get_state_store(
         self, config: Dict[str, Any], auth_manager: AuthManager | None
     ) -> StateStore:
+        if not auth_manager:
+            raise ValueError(f"auth_manager is required for sqlite state_store")
         resource = SQLiteResource(
             db_path=auth_manager.db_path,
             resource_name="byteflow_checkpoints",
