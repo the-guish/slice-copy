@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from byteflow.core.providers.sql_base.sql_resource import SQLResource
@@ -17,6 +17,18 @@ from byteflow.core.contracts.interfaces import (
 )
 from byteflow.core.contracts.types import FieldType, PipelineConfig, Schema
 from byteflow.core.providers.sql_base.sql_state_store import StateStoreSQL
+
+
+def _parse_datetime(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    try:
+        dt = datetime.fromisoformat(value)
+    except (ValueError, TypeError):
+        return value
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
     "INTEGER": FieldType.INT,
@@ -123,12 +135,17 @@ class SQLiteResource(SQLResource):
         # Validate tz-aware UTC via the base class, then strip tzinfo
         # for SQLite's text-based datetime comparison.
         self._validate_utc_params(begin, end)
-        return self._execute_read(
+        page = self._execute_read(
             begin.replace(tzinfo=None) if begin is not None else None,
             end.replace(tzinfo=None) if end is not None else None,
             filter_field,
             filter_value,
         )
+        from byteflow.core.contracts.page import RecordsPage
+        return RecordsPage([
+            {k: _parse_datetime(v) for k, v in record.items()}
+            for record in page.to_records()
+        ])
 
 
 class SQLiteIntegrationProvider(IntegrationProvider):

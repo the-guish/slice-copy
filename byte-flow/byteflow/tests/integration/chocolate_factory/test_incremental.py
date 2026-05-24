@@ -41,41 +41,53 @@ SEED_RECORDS: List[Dict[str, Any]] = [
     {
         "order_id": 1,
         "customer_id": 100,
-        "ordered_date": "2026-03-15 10:00:00",
+        "ordered_date": "2026-03-15 10:00:00+00:00",
         "amount": 19.99,
-        "updated_at": "2026-03-15 10:00:00",
-        "created_at": "2026-03-15 10:00:00",
+        "updated_at": "2026-03-15 10:00:00+00:00",
+        "created_at": "2026-03-15 10:00:00+00:00",
     },
     {
         "order_id": 2,
         "customer_id": 200,
-        "ordered_date": "2026-04-20 10:00:00",
+        "ordered_date": "2026-04-20 10:00:00+00:00",
         "amount": 29.99,
-        "updated_at": "2026-04-20 00:00:00",
-        "created_at": "2026-04-20 00:00:00",
+        "updated_at": "2026-04-20 00:00:00+00:00",
+        "created_at": "2026-04-20 00:00:00+00:00",
     },
     {
         "order_id": 3,
         "customer_id": 300,
-        "ordered_date": "2026-04-20 14:30:00",
+        "ordered_date": "2026-04-20 14:30:00+00:00",
         "amount": 39.99,
-        "updated_at": "2026-04-20 14:30:00",
-        "created_at": "2026-04-20 14:30:00",
+        "updated_at": "2026-04-20 14:30:00+00:00",
+        "created_at": "2026-04-20 14:30:00+00:00",
     },
     {
         "order_id": 4,
         "customer_id": 400,
-        "ordered_date": "2026-04-21 09:00:00",
+        "ordered_date": "2026-04-21 09:00:00+00:00",
         "amount": 49.99,
-        "updated_at": "2026-04-21 09:00:00",
-        "created_at": "2026-04-21 09:00:00",
+        "updated_at": "2026-04-21 09:00:00+00:00",
+        "created_at": "2026-04-21 09:00:00+00:00",
     },
 ]
 
 WIDE_BEGIN = datetime(1970, 1, 1)
 WIDE_END = datetime(9999, 12, 31)
 
-_SEED_BY_ID = {r["order_id"]: r for r in SEED_RECORDS}
+def _to_dt(val: Any) -> Any:
+    if not isinstance(val, str):
+        return val
+    try:
+        dt = datetime.fromisoformat(val)
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError):
+        return val
+
+
+_SEED_BY_ID = {
+    r["order_id"]: {k: _to_dt(v) for k, v in r.items()} for r in SEED_RECORDS
+}
 
 
 def seed_state(*order_ids: int) -> List[Dict[str, Any]]:
@@ -157,14 +169,14 @@ def incremental_then_backfill(
     engine.run_backfill()
     assert _read_destination_sorted(destination) == seed_state(2, 3)
 
-    now_str = datetime.now(timezone.utc).isoformat(" ", timespec="microseconds")
+    now = datetime.now(timezone.utc)
     new_record = {
         "order_id": 5,
         "customer_id": 500,
-        "ordered_date": now_str,
+        "ordered_date": now,
         "amount": 59.99,
-        "updated_at": now_str,
-        "created_at": now_str,
+        "updated_at": now,
+        "created_at": now,
     }
     src_resource.upsert("orders", [new_record], ["order_id"])
 

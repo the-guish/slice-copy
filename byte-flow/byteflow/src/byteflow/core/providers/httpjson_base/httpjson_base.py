@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from byteflow.core.contracts.interfaces import (
@@ -44,10 +44,16 @@ def _infer_field_type(value: Any) -> FieldType:
     return FieldType.STR
 
 
-def _to_comparable(value: Any) -> Any:
-    if isinstance(value, datetime):
-        return value.isoformat(sep=" ")
-    return value
+def _parse_datetime(value: Any) -> Any:
+    if not isinstance(value, str):
+        return value
+    try:
+        dt = datetime.fromisoformat(value)
+    except (ValueError, TypeError):
+        return value
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _filter_records(
@@ -58,16 +64,14 @@ def _filter_records(
 ) -> List[Dict[str, Any]]:
     if begin is None and end is None:
         return list(records)
-    begin_cmp = _to_comparable(begin) if begin is not None else None
-    end_cmp = _to_comparable(end) if end is not None else None
     out: List[Dict[str, Any]] = []
     for record in records:
-        cursor = _to_comparable(record.get(filter_field))
+        cursor = record.get(filter_field)
         if cursor is None:
             continue
-        if begin_cmp is not None and cursor < begin_cmp:
+        if begin is not None and cursor < begin:
             continue
-        if end_cmp is not None and cursor >= end_cmp:
+        if end is not None and cursor >= end:
             continue
         out.append(record)
     return out
@@ -149,7 +153,11 @@ class HttpJsonResource(Resource):
         req = urllib.request.Request(url, headers=self._auth_headers, method="GET")
         try:
             with urllib.request.urlopen(req) as resp:
-                return json.loads(resp.read())
+                raw = json.loads(resp.read())
+            return [
+                {k: _parse_datetime(v) for k, v in record.items()}
+                for record in raw
+            ]
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return []
