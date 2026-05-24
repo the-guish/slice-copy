@@ -30,10 +30,10 @@ ORDERS_SCHEMA = Schema(
     fields={
         "order_id": FieldType.INT,
         "customer_id": FieldType.INT,
-        "ordered_date": FieldType.STR,
+        "ordered_date": FieldType.DATE,
         "amount": FieldType.FLOAT,
-        "updated_at": FieldType.STR,
-        "created_at": FieldType.STR,
+        "updated_at": FieldType.DATETIME,
+        "created_at": FieldType.DATETIME,
     }
 )
 
@@ -94,6 +94,23 @@ def seed_state(*order_ids: int) -> List[Dict[str, Any]]:
     return [_SEED_BY_ID[oid] for oid in sorted(order_ids)]
 
 
+def _convert_records(schema: Schema, records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    converted = []
+    for record in records:
+        row = {}
+        for key, value in record.items():
+            ft = schema.fields.get(key)
+            if isinstance(value, str) and ft == FieldType.DATETIME:
+                dt = datetime.fromisoformat(value)
+                row[key] = dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+            elif isinstance(value, str) and ft == FieldType.DATE:
+                row[key] = datetime.fromisoformat(value).date()
+            else:
+                row[key] = value
+        converted.append(row)
+    return converted
+
+
 def _read_destination_sorted(destination: Destination) -> List[Dict[str, Any]]:
     records = destination.get_page().to_records()
     return sorted(records, key=lambda r: r["order_id"])
@@ -150,6 +167,8 @@ def test_chocolate_factory_json():
 def incremental_then_backfill(
     pipeline_config: PipelineConfig, state_store_provider_key, state_store_auth_manager
 ):
+    converted_records = _convert_records(ORDERS_SCHEMA, SEED_RECORDS)
+
     engine = _setup_from_config(
         pipeline_config,
         state_store_provider_key=state_store_provider_key,
@@ -161,7 +180,7 @@ def incremental_then_backfill(
     src_resource: Resource = engine._source._resource  # type: ignore
     assert isinstance(src_resource, Resource)
     src_resource.prepare("orders", ORDERS_SCHEMA, ["order_id"])
-    src_resource.upsert("orders", SEED_RECORDS, ["order_id"])
+    src_resource.upsert("orders", converted_records, ["order_id"])
 
     engine.run_incremental()
     assert _read_destination_sorted(destination) == seed_state()
