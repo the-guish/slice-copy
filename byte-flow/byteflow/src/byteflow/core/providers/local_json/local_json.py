@@ -54,7 +54,35 @@ def _parse_datetime(value: Any) -> Any:
     return dt.astimezone(timezone.utc)
 
 
-def _read_records(table_dir: Path) -> List[Dict[str, Any]]:
+def _coerce_field(value: Any, field_type: FieldType) -> Any:
+    if field_type == FieldType.DATE:
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, str):
+            parsed = _parse_datetime(value)
+            if isinstance(parsed, datetime):
+                return parsed.date()
+            return parsed
+        return value
+    if field_type == FieldType.DATETIME:
+        return _parse_datetime(value)
+    return value
+
+
+def _apply_schema(
+    record: Dict[str, Any], schema: Optional[Schema]
+) -> Dict[str, Any]:
+    if schema is None:
+        return {k: _parse_datetime(v) for k, v in record.items()}
+    return {
+        k: _coerce_field(v, schema.fields[k]) if k in schema.fields else v
+        for k, v in record.items()
+    }
+
+
+def _read_records(
+    table_dir: Path, schema: Optional[Schema] = None
+) -> List[Dict[str, Any]]:
     if not table_dir.is_dir():
         return []
     records: List[Dict[str, Any]] = []
@@ -63,7 +91,7 @@ def _read_records(table_dir: Path) -> List[Dict[str, Any]]:
             continue
         with path.open("r", encoding="utf-8") as fh:
             raw = json.load(fh)
-        records.append({k: _parse_datetime(v) for k, v in raw.items()})
+        records.append(_apply_schema(raw, schema))
     return records
 
 
@@ -98,9 +126,12 @@ class LocalJsonResource(Resource):
     def __init__(self, data_dir: Path, resource_name: str) -> None:
         self._data_dir = Path(data_dir)
         self._resource_name = resource_name
+        self._schemas: Dict[str, Schema] = {}
 
     def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]:
-        records = _read_records(self._resource_dir(resource_name))
+        records = _read_records(
+            self._resource_dir(resource_name), self._schemas.get(resource_name)
+        )
         if not records:
             return {}
         sample = records[0]
@@ -109,6 +140,7 @@ class LocalJsonResource(Resource):
     def prepare(
         self, resource_name: str, schema: Schema, primary_key: List[str]
     ) -> None:
+        self._schemas[resource_name] = schema
         self._resource_dir(resource_name).mkdir(parents=True, exist_ok=True)
 
     def upsert(
@@ -146,7 +178,10 @@ class LocalJsonResource(Resource):
         filter_field: str,
         filter_value: Any,
     ) -> Page:
-        records = _read_records(self._resource_dir(self._resource_name))
+        records = _read_records(
+            self._resource_dir(self._resource_name),
+            self._schemas.get(self._resource_name),
+        )
         return RecordsPage(_filter_records(records, filter_field, begin, end))
 
     def _resource_dir(self, resource_name: str) -> Path:

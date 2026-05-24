@@ -56,6 +56,32 @@ def _parse_datetime(value: Any) -> Any:
     return dt.astimezone(timezone.utc)
 
 
+def _coerce_field(value: Any, field_type: FieldType) -> Any:
+    if field_type == FieldType.DATE:
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, str):
+            parsed = _parse_datetime(value)
+            if isinstance(parsed, datetime):
+                return parsed.date()
+            return parsed
+        return value
+    if field_type == FieldType.DATETIME:
+        return _parse_datetime(value)
+    return value
+
+
+def _apply_schema(
+    record: Dict[str, Any], schema: Optional[Schema]
+) -> Dict[str, Any]:
+    if schema is None:
+        return {k: _parse_datetime(v) for k, v in record.items()}
+    return {
+        k: _coerce_field(v, schema.fields[k]) if k in schema.fields else v
+        for k, v in record.items()
+    }
+
+
 def _filter_records(
     records: List[Dict[str, Any]],
     filter_field: str,
@@ -92,6 +118,7 @@ class HttpJsonResource(Resource):
         self._base_url = base_url.rstrip("/")
         self._auth_headers = auth_headers
         self._resource_name = resource_name
+        self._schemas: Dict[str, Schema] = {}
 
     def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]:
         records = self._fetch_all(resource_name)
@@ -102,7 +129,7 @@ class HttpJsonResource(Resource):
     def prepare(
         self, resource_name: str, schema: Schema, primary_key: List[str]
     ) -> None:
-        pass
+        self._schemas[resource_name] = schema
 
     def upsert(
         self,
@@ -154,8 +181,9 @@ class HttpJsonResource(Resource):
         try:
             with urllib.request.urlopen(req) as resp:
                 raw = json.loads(resp.read())
+            schema = self._schemas.get(resource_name)
             return [
-                {k: _parse_datetime(v) for k, v in record.items()}
+                _apply_schema(record, schema)
                 for record in raw
             ]
         except urllib.error.HTTPError as e:

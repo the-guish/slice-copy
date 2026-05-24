@@ -85,15 +85,6 @@ def _to_dt(val: Any) -> Any:
         return val
 
 
-_SEED_BY_ID = {
-    r["order_id"]: {k: _to_dt(v) for k, v in r.items()} for r in SEED_RECORDS
-}
-
-
-def seed_state(*order_ids: int) -> List[Dict[str, Any]]:
-    return [_SEED_BY_ID[oid] for oid in sorted(order_ids)]
-
-
 def _convert_records(schema: Schema, records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     converted = []
     for record in records:
@@ -109,6 +100,15 @@ def _convert_records(schema: Schema, records: List[Dict[str, Any]]) -> List[Dict
                 row[key] = value
         converted.append(row)
     return converted
+
+
+_SEED_BY_ID = {
+    r["order_id"]: r for r in _convert_records(ORDERS_SCHEMA, SEED_RECORDS)
+}
+
+
+def seed_state(*order_ids: int) -> List[Dict[str, Any]]:
+    return [_SEED_BY_ID[oid] for oid in sorted(order_ids)]
 
 
 def _read_destination_sorted(destination: Destination) -> List[Dict[str, Any]]:
@@ -192,7 +192,7 @@ def incremental_then_backfill(
     new_record = {
         "order_id": 5,
         "customer_id": 500,
-        "ordered_date": now,
+        "ordered_date": now.date(),
         "amount": 59.99,
         "updated_at": now,
         "created_at": now,

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from byteflow.core.providers.sql_base.sql_resource import SQLResource
@@ -29,6 +29,21 @@ def _parse_datetime(value: Any) -> Any:
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def _coerce_field(value: Any, field_type: FieldType) -> Any:
+    if field_type == FieldType.DATE:
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, str):
+            parsed = _parse_datetime(value)
+            if isinstance(parsed, datetime):
+                return parsed.date()
+            return parsed
+        return value
+    if field_type == FieldType.DATETIME:
+        return _parse_datetime(value)
+    return value
 
 _SQLITE_TYPE_MAP: Dict[str, FieldType] = {
     "INTEGER": FieldType.INT,
@@ -67,6 +82,7 @@ class SQLiteResource(SQLResource):
     ) -> None:
         super().__init__(resource_name=resource_name, schema=schema)
         self._db_path = db_path
+        self._schemas: Dict[str, Schema] = {}
 
     @property
     def param_marker(self) -> str:
@@ -97,6 +113,7 @@ class SQLiteResource(SQLResource):
     def prepare(
         self, resource_name: str, schema: Schema, primary_key: List[str]
     ) -> None:
+        self._schemas[resource_name] = schema
         col_defs = [
             f"{name} {_FIELDTYPE_TO_SQLITE[ft]}" for name, ft in schema.fields.items()
         ]
@@ -142,6 +159,13 @@ class SQLiteResource(SQLResource):
             filter_value,
         )
         from byteflow.core.contracts.page import RecordsPage
+        schema = self._schemas.get(self._resource_name)
+        if schema:
+            return RecordsPage([
+                {k: _coerce_field(v, schema.fields[k]) if k in schema.fields else v
+                 for k, v in record.items()}
+                for record in page.to_records()
+            ])
         return RecordsPage([
             {k: _parse_datetime(v) for k, v in record.items()}
             for record in page.to_records()
