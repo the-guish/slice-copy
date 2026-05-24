@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from byteflow.core.providers.sql_base.sql_resource import SQLResource
@@ -50,7 +50,7 @@ class StateStoreSQL(StateStore):
         )
 
     def set_checkpoint(self, checkpoint: Checkpoint) -> None:
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         sql = self._resource.build_upsert_sql(_TABLE, _COLUMNS, _PK)
         self._resource.execute_write(
             sql,

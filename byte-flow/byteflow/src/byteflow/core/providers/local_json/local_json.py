@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -258,7 +258,7 @@ class LocalJsonStateStore(StateStore):
             "seek_key_value": checkpoint.seek_key_value,
             "seek_from": checkpoint.seek_from.isoformat() if checkpoint.seek_from else None,
             "seek_to": checkpoint.seek_to.isoformat() if checkpoint.seek_to else None,
-            "updated_at": datetime.utcnow().isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
         }
         with self._path(checkpoint.pipeline_id, checkpoint.mode).open(
             "w", encoding="utf-8"

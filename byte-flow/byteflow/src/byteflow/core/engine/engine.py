@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
 from byteflow.core.contracts.interfaces import Destination, Source, StateStore
@@ -35,7 +35,7 @@ class ReplicationEngine:
         self._destination = destination
         self._config = config
         self._state_store = state_store
-        self._now_fn = now_fn or datetime.utcnow
+        self._now_fn = now_fn or (lambda: datetime.now(timezone.utc))
         self._incremental_overlap_seconds = incremental_overlap_seconds
 
     # ---- public API --------------------------------------------------------
@@ -50,13 +50,12 @@ class ReplicationEngine:
         return schema
 
     def run_incremental(self, dry_run: bool = False) -> Optional[Checkpoint]:
-        # TODO: only call prepare when there is no previous checkpoint records
-        self._destination.prepare(self._source.get_schema())
-        self.validate_schema()
         last_checkpoint = self._state_store.get_checkpoint(
             self._config.pipeline_id, "incremental"
         )
         if last_checkpoint is None:
+            self._destination.prepare(self._source.get_schema())
+            self.validate_schema()
             now = self._now_fn()
             new_cp = Checkpoint(
                 pipeline_id=self._config.pipeline_id,
@@ -120,6 +119,8 @@ class ReplicationEngine:
         incremental_cp: Checkpoint,
         dry_run: bool,
     ) -> Optional[Checkpoint]:
+        if not incremental_cp.seek_from:
+            raise ValueError(f"incremental checkpoint does not have seek from")
         if last_checkpoint:
             assert last_checkpoint.seek_from is not None
             assert last_checkpoint.seek_to is not None
@@ -128,7 +129,7 @@ class ReplicationEngine:
             page_begin = last_checkpoint.page_end
         else:
             seek_from = self._config.replication_strategy.backfill_seek_from
-            seek_to = incremental_cp.page_end
+            seek_to = incremental_cp.seek_from
             page_begin = seek_from
 
         if page_begin >= seek_to:
@@ -156,10 +157,13 @@ class ReplicationEngine:
         incremental_cp: Checkpoint,
         dry_run: bool,
     ) -> Optional[Checkpoint]:
+        if not incremental_cp.seek_from:
+            raise ValueError(f"Incremental endpoint does not have seek_from")
+
         seek_to: datetime = (
             last_checkpoint.seek_to
             if last_checkpoint and last_checkpoint.seek_to is not None
-            else incremental_cp.page_end
+            else incremental_cp.seek_from
         )
         seek_from: datetime = (
             last_checkpoint.seek_from

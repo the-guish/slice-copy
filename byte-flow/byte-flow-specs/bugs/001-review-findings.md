@@ -48,22 +48,3 @@ With `seek_from = 2024-01-15T10:30:00` and `seek_time_span = daily`, windows are
 
 `_to_comparable` converts datetimes using `isoformat(sep=" ")` (space separator), but JSON record values typically use `T` separator. Since `"T" > " "` in ASCII, comparisons produce incorrect results.
 
----
-
-### 9. `prepare()` + `validate_schema()` called on every incremental run
-
-**File**: `engine.py`, `run_incremental()`
-
-Every incremental tick calls `destination.prepare()` and `validate_schema()`, which for SQL runs DDL + PRAGMA queries, and for HTTP fetches all records to introspect the first row.
-
----
-
-## P3 — Minor Issues
-
-### 10. `datetime.utcnow()` deprecated since Python 3.12
-
-**Files**: `engine.py`, `sql_state_store.py`
-
-### 11. SQL identifiers (table/column names) unquoted
-
-**File**: `sql_resource.py` — table and column names interpolated directly into SQL strings without quoting.

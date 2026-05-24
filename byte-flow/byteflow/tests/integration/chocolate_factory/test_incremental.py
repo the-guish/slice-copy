@@ -1,5 +1,5 @@
 import shutil
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Dict, List
@@ -157,7 +157,7 @@ def incremental_then_backfill(
     engine.run_backfill()
     assert _read_destination_sorted(destination) == seed_state(2, 3)
 
-    now_str = datetime.utcnow().isoformat(" ", timespec="microseconds")
+    now_str = datetime.now(timezone.utc).isoformat(" ", timespec="microseconds")
     new_record = {
         "order_id": 5,
         "customer_id": 500,
