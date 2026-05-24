@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
@@ -127,6 +127,12 @@ def _build_pipeline_config(pipeline: str, config: Dict[str, Any]) -> PipelineCon
     seek_from = rs["backfill_seek_from"]
     if isinstance(seek_from, str):
         seek_from = datetime.fromisoformat(seek_from)
+    if seek_from.tzinfo is None:
+        raise ValueError(
+            f"pipeline '{pipeline}': backfill_seek_from must include a timezone "
+            f"(e.g. 2024-01-01T00:00:00+00:00), got {rs['backfill_seek_from']!r}"
+        )
+    seek_from = seek_from.astimezone(timezone.utc)
     seek_time_span = rs.get("seek_time_span")
     seek_key = rs.get("seek_key")
     if seek_key is not None and seek_time_span is None:
