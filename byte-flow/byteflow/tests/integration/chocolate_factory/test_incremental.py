@@ -112,12 +112,11 @@ def test_chocolate_factory_incremental_then_backfill():
         path.unlink(missing_ok=True)
 
     load_providers()
-    connections = _load_connections(CONFIG_DIR)
-    config = _load_config(PIPELINES_DIR, "orders")
-    pipeline_config = _build_pipeline_config("orders", config)
     incremental_then_backfill(
-        pipeline_config, "sqlite", {"db_path": str(STATE_DB)},
-        connections_config=connections,
+        config_dir=CONFIG_DIR,
+        pipeline="orders",
+        state_store_provider_key="sqlite",
+        state_store_config={"db_path": str(STATE_DB)},
     )
 
 
@@ -126,16 +125,14 @@ def test_chocolate_factory_http():
     STATE_DB.unlink(missing_ok=True)
 
     load_providers()
-    connections = _load_connections(CONFIG_DIR)
-    config = _load_config(PIPELINES_DIR, "orders")
-    pipeline_config = _build_pipeline_config("orders", config)
-    pipeline_config.destination["connection"] = "http_test_destination"
-
     mock_server = HttpApiMock(secret_token=HTTP_TOKEN, port=HTTP_PORT)
     try:
         incremental_then_backfill(
-            pipeline_config, "sqlite", {"db_path": str(STATE_DB)},
-            connections_config=connections,
+            config_dir=CONFIG_DIR,
+            pipeline="orders",
+            state_store_provider_key="sqlite",
+            state_store_config={"db_path": str(STATE_DB)},
+            override_destination_connection_id="http_test_destination",
         )
     finally:
         mock_server.stop()
@@ -146,34 +143,35 @@ def test_chocolate_factory_json():
         shutil.rmtree(d, ignore_errors=True)
 
     load_providers()
-    connections = _load_connections(CONFIG_DIR)
-    config = _load_config(PIPELINES_DIR, "orders")
-    pipeline_config = _build_pipeline_config("orders", config)
-    pipeline_config.source["connection"] = "json_test_source"
-    pipeline_config.destination["connection"] = "json_test_destination"
     incremental_then_backfill(
-        pipeline_config, "local_json", {"data_dir": str(JSON_STATE_DIR)},
-        connections_config=connections,
+        config_dir=CONFIG_DIR,
+        pipeline="orders",
+        state_store_provider_key="local_json",
+        state_store_config={"data_dir": str(JSON_STATE_DIR)},
+        override_source_connection_id="json_test_source",
+        override_destination_connection_id="json_test_destination",
     )
 
 
 def incremental_then_backfill(
-    pipeline_config: PipelineConfig, state_store_provider_key, state_store_config,
-    connections_config,
+    config_dir: Path,
+    pipeline: str,
+    state_store_provider_key: str,
+    state_store_config: Optional[Dict[str, Any]] = None,
+    override_source_connection_id: Optional[str] = None,
+    override_destination_connection_id: Optional[str] = None,
 ):
     converted_records = _convert_records(ORDERS_SCHEMA, SEED_RECORDS)
 
-    engine = _setup_from_config(
-        pipeline_config,
+    engine, src_resource, destination = setup_test_engine(
+        config_dir=config_dir,
+        pipeline=pipeline,
         state_store_provider_key=state_store_provider_key,
-        connections_config=connections_config,
         state_store_config=state_store_config,
+        override_source_connection_id=override_source_connection_id,
+        override_destination_connection_id=override_destination_connection_id,
     )
 
-    destination: Destination = engine._destination  # type: ignore
-    assert isinstance(destination, Destination)
-    src_resource: Resource = engine._source._resource  # type: ignore
-    assert isinstance(src_resource, Resource)
     src_resource.prepare("orders", ORDERS_SCHEMA, ["order_id"])
     src_resource.upsert("orders", converted_records, ["order_id"])
 
