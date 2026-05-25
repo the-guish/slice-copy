@@ -1,7 +1,7 @@
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from byteflow.core.contracts.interfaces import Destination, Resource
 from byteflow.core.contracts.types import FieldType, PipelineConfig, Schema
@@ -218,7 +218,7 @@ def incremental_then_backfill(
     assert _read_destination_sorted(destination) == seed_state(2, 3, 4) + [new_record]
 
 
-def test_sqlite_one_increment():
+def test_pass_custom_connection_manager():
     converted_records = _convert_records(ORDERS_SCHEMA, SEED_RECORDS)
 
     load_providers()
@@ -247,59 +247,49 @@ def test_sqlite_one_increment():
     src_resource.upsert("orders", converted_records, ["order_id"])
 
     engine.run_incremental()
-
-
 
 
 def test_sqlite_one_increment_from_config():
+    for path in SQLITE_FILES:
+        path.unlink(missing_ok=True)
+
     converted_records = _convert_records(ORDERS_SCHEMA, SEED_RECORDS)
 
-
-    load_providers()
-    config_data = _load_config(PIPELINES_DIR, "orders")
-    config = _build_pipeline_config("orders", config_data)
-    provider = registry.get_provider("sqlite")
-    conn_manager = sqlite.SQLiteConnectionManager("/tmp/chocolate_factory_source.db")
-    source = provider.new_source(config, conn_manager)
-    src_resource = source._resource
-    dest_conn_manager = sqlite.SQLiteConnectionManager("/tmp/chocolate_factory_warehouse.db")
-    destination = provider.new_destination(config, dest_conn_manager)
-
-    state_conn_manager = sqlite.SQLiteConnectionManager("/tmp/chocolate_factory_state.db")
-    state_store = provider.get_state_store({}, state_conn_manager)
-    engine = ReplicationEngine(
-        source=source,
-        destination=destination,
-        config=config,
-        state_store=state_store,
+    engine, src_resource, destination = setup_test_engine(
+        config_dir=CONFIG_DIR,
+        pipeline="orders",
+        state_store_provider_key="sqlite",
+        state_store_config={"db_path": str(STATE_DB)},
     )
-
-
-
 
     src_resource.prepare("orders", ORDERS_SCHEMA, ["order_id"])
     src_resource.upsert("orders", converted_records, ["order_id"])
 
     engine.run_incremental()
+
 
 def setup_test_engine(
     config_dir: Path,
     pipeline: str,
     state_store_provider_key: str,
-    override_source_connection_id: str,
-    override_destination_connection_id: str
-) -> ReplicationEngine:
+    override_source_connection_id: Optional[str] = None,
+    override_destination_connection_id: Optional[str] = None,
+    state_store_config: Optional[Dict[str, Any]] = None,
+) -> Tuple[ReplicationEngine, Resource, Destination]:
     connections = _load_connections(Path(config_dir))
     config = _load_config(
         Path(config_dir) / "pipelines", pipeline
     )
     pipeline_config = _build_pipeline_config(pipeline, config)
-    pipeline_config.source["connection"] = override_source_connection_id
-    pipeline_config.destination["connection"] = override_destination_connection_id
+    if override_source_connection_id:
+        pipeline_config.source["connection"] = override_source_connection_id
+    if override_destination_connection_id:
+        pipeline_config.destination["connection"] = override_destination_connection_id
     engine = _setup_from_config(
         pipeline_config,
         state_store_provider_key,
         connections_config=connections,
+        state_store_config=state_store_config,
     )
 
-    return engine
+    return engine, engine._source._resource, engine._destination  # type: ignore
