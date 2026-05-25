@@ -30,7 +30,6 @@ def setup_engine(
     config = _load_config(
         Path(config_dir) / "pipelines", pipeline
     )
-    config = _resolve_connections(config, connections)
     pipeline_config = _build_pipeline_config(pipeline, config)
     return _setup_from_config(
         pipeline_config,
@@ -94,12 +93,19 @@ def _setup_from_config(
     state_store_connection_manager: Optional[ConnectionManager] = None,
     state_store_config: Optional[Dict[str, Any]] = None,
 ) -> ReplicationEngine:
-    source_provider = registry.get_provider(pipeline_config.source["connector"])
+    source_connection_id = pipeline_config.source["connection"]
+    source_connection_config = connections_config[source_connection_id]
+    source_provider = registry.get_provider(source_connection_config["connector"])
     destination_provider = registry.get_provider(
         pipeline_config.destination["connector"]
     )
     state_store_provider = registry.get_provider(state_store_provider_key)
-    source = source_provider.new_source(pipeline_config, source_connection_manager)
+
+    if source_connection_manager:
+        src_conn_mgr = source_connection_manager
+    else:
+        src_conn_mgr = source_provider.new_connection_manager(src_cm_config, source_connection_config["arguments"])
+    source = source_provider.new_source(pipeline_config, src_conn_mgr)
     destination = destination_provider.new_destination(
         pipeline_config, destination_connection_manager
     )
@@ -146,35 +152,6 @@ def _load_connections(
         )
     return data
 
-
-def _resolve_connections(
-    config: Dict[str, Any],
-    connections: Dict[str, Dict[str, Any]],
-) -> Dict[str, Any]:
-    """Merge connection details into source/destination blocks.
-
-    Pipeline YAML uses ``connection: <name>`` to reference a
-    named connection from ``connections.yaml``.  This function
-    resolves the reference and merges the connection's
-    ``connector`` and other keys into the block so the rest
-    of the pipeline-building code sees ``connector`` as before.
-    """
-    for role in ("source", "destination"):
-        block = config.get(role, {})
-        conn_name = block.get("connection")
-        if conn_name is None:
-            continue
-        if conn_name not in connections:
-            raise ValueError(
-                f"{role} references unknown connection "
-                f"{conn_name!r}"
-            )
-        conn_cfg = dict(connections[conn_name])
-        conn_cfg.update(
-            {k: v for k, v in block.items() if k != "connection"}
-        )
-        config[role] = conn_cfg
-    return config
 
 
 def _build_pipeline_config(pipeline: str, config: Dict[str, Any]) -> PipelineConfig:

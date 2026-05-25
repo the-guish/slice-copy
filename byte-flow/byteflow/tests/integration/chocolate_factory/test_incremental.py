@@ -205,12 +205,34 @@ def incremental_then_backfill(
 
 
 def test_sqlite_one_increment():
+    converted_records = _convert_records(ORDERS_SCHEMA, SEED_RECORDS)
+
     load_providers()
     config_data = _load_config(PIPELINES_DIR, "orders")
     config = _build_pipeline_config("orders", config_data)
     provider = registry.get_provider("sqlite")
     conn_manager = sqlite.SQLiteConnectionManager("/tmp/chocolate_factory_source.db")
     source = provider.new_source(config, conn_manager)
+    src_resource = source._resource
+    dest_conn_manager = sqlite.SQLiteConnectionManager("/tmp/chocolate_factory_warehouse.db")
+    destination = provider.new_destination(config, dest_conn_manager)
+
+    state_conn_manager = sqlite.SQLiteConnectionManager("/tmp/chocolate_factory_state.db")
+    state_store = provider.get_state_store({}, state_conn_manager)
+    engine = ReplicationEngine(
+        source=source,
+        destination=destination,
+        config=config,
+        state_store=state_store,
+    )
+
+
+
+
+    src_resource.prepare("orders", ORDERS_SCHEMA, ["order_id"])
+    src_resource.upsert("orders", converted_records, ["order_id"])
+
+    engine.run_incremental()
 
 """
 def run_first_incremental(source_provider: str, destination_provider: str, state_provider_str: str):

@@ -191,6 +191,8 @@ class SQLiteIntegrationProvider(IntegrationProvider):
     def new_source(
         self, config: PipelineConfig, connection_manager: SQLiteConnectionManager | None
     ) -> Source:
+        if not connection_manager:
+            raise ValueError("connection_manager is required for SQLite provider")
         resource = SQLiteResource(
             db_path=connection_manager.db_path,
             resource_name=config.resource,
@@ -202,11 +204,14 @@ class SQLiteIntegrationProvider(IntegrationProvider):
         )
 
     def new_destination(
-        self, config: PipelineConfig, connection_manager: ConnectionManager | None
+        self, config: PipelineConfig, connection_manager: SQLiteConnectionManager | None
     ) -> Destination:
+        if not connection_manager:
+            raise ValueError("connection_manager is required for SQLite provider")
+        
         rs = config.replication_strategy
         resource = SQLiteResource(
-            db_path=config.destination["db_path"],
+            db_path=connection_manager.db_path,
             resource_name=config.resource,
             schema=config.destination.get("schema"),
         )
@@ -217,9 +222,12 @@ class SQLiteIntegrationProvider(IntegrationProvider):
         )
 
     def get_state_store(
-        self, config: Dict[str, Any], connection_manager: ConnectionManager | None
+        self, config: Dict[str, Any], connection_manager: SQLiteConnectionManager | None
     ) -> StateStore:
-        db_path = config.get("db_path")
+        if not connection_manager:
+            raise ValueError("connection_manager is required for SQLite provider")
+        
+        db_path = connection_manager.db_path
         if db_path is None and isinstance(connection_manager, SQLConnectionManager):
             conn = connection_manager.get_connection()
             db_path = conn.database if hasattr(conn, "database") else str(conn)

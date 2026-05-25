@@ -1,7 +1,9 @@
 sqlite_test_source:
   connector: sqlite
-  db_path: /tmp/chocolate_factory_source.db
+  arguments:
+    db_path: /tmp/chocolate_factory_source.db
 
 sqlite_test_warehouse:
   connector: sqlite
-  db_path: /tmp/chocolate_factory_warehouse.db
+  arguments:
+    db_path: /tmp/chocolate_factory_warehouse.db
