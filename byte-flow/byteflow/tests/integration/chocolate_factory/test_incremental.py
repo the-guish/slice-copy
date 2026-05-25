@@ -9,7 +9,6 @@ from byteflow.core.execution.execution import (
     _build_pipeline_config,
     _load_config,
     _load_connections,
-    _resolve_connections,
     _setup_from_config,
 )
 from byteflow.core.engine.engine import ReplicationEngine
@@ -115,10 +114,10 @@ def test_chocolate_factory_incremental_then_backfill():
     load_providers()
     connections = _load_connections(CONFIG_DIR)
     config = _load_config(PIPELINES_DIR, "orders")
-    config = _resolve_connections(config, connections)
     pipeline_config = _build_pipeline_config("orders", config)
     incremental_then_backfill(
-        pipeline_config, "sqlite", {"db_path": str(STATE_DB)}
+        pipeline_config, "sqlite", {"db_path": str(STATE_DB)},
+        connections_config=connections,
     )
 
 
@@ -129,16 +128,22 @@ def test_chocolate_factory_http():
     load_providers()
     connections = _load_connections(CONFIG_DIR)
     config = _load_config(PIPELINES_DIR, "orders")
-    config = _resolve_connections(config, connections)
     pipeline_config = _build_pipeline_config("orders", config)
-    pipeline_config.destination["connector"] = "httpjson_base"
-    pipeline_config.destination["base_url"] = f"http://localhost:{HTTP_PORT}"
-    pipeline_config.destination["secret_token"] = HTTP_TOKEN
+
+    connections["http_test_destination"] = {
+        "connector": "httpjson_base",
+        "arguments": {
+            "base_url": f"http://localhost:{HTTP_PORT}",
+            "secret_token": HTTP_TOKEN,
+        },
+    }
+    pipeline_config.destination["connection"] = "http_test_destination"
 
     mock_server = HttpApiMock(secret_token=HTTP_TOKEN, port=HTTP_PORT)
     try:
         incremental_then_backfill(
-            pipeline_config, "sqlite", {"db_path": str(STATE_DB)}
+            pipeline_config, "sqlite", {"db_path": str(STATE_DB)},
+            connections_config=connections,
         )
     finally:
         mock_server.stop()
@@ -149,27 +154,36 @@ def test_chocolate_factory_json():
         shutil.rmtree(d, ignore_errors=True)
 
     load_providers()
-    connections = _load_connections(CONFIG_DIR)
+    connections = {
+        "json_test_source": {
+            "connector": "local_json",
+            "arguments": {"data_dir": str(SOURCE_JSON_DIR)},
+        },
+        "json_test_destination": {
+            "connector": "local_json",
+            "arguments": {"data_dir": str(WAREHOUSE_JSON_DIR)},
+        },
+    }
     config = _load_config(PIPELINES_DIR, "orders")
-    config = _resolve_connections(config, connections)
     pipeline_config = _build_pipeline_config("orders", config)
-    pipeline_config.source["connector"] = "local_json"
-    pipeline_config.source["data_dir"] = str(SOURCE_JSON_DIR)
-    pipeline_config.destination["connector"] = "local_json"
-    pipeline_config.destination["data_dir"] = str(WAREHOUSE_JSON_DIR)
+    pipeline_config.source["connection"] = "json_test_source"
+    pipeline_config.destination["connection"] = "json_test_destination"
     incremental_then_backfill(
-        pipeline_config, "local_json", {"data_dir": str(JSON_STATE_DIR)}
+        pipeline_config, "local_json", {"data_dir": str(JSON_STATE_DIR)},
+        connections_config=connections,
     )
 
 
 def incremental_then_backfill(
-    pipeline_config: PipelineConfig, state_store_provider_key, state_store_config
+    pipeline_config: PipelineConfig, state_store_provider_key, state_store_config,
+    connections_config,
 ):
     converted_records = _convert_records(ORDERS_SCHEMA, SEED_RECORDS)
 
     engine = _setup_from_config(
         pipeline_config,
         state_store_provider_key=state_store_provider_key,
+        connections_config=connections_config,
         state_store_config=state_store_config,
     )
 

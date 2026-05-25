@@ -151,3 +151,8 @@ class IntegrationProvider(ABC):
     def get_state_store(
         self, config: Dict[str, Any], connection_manager: ConnectionManager | None
     ) -> StateStore: ...
+
+    def new_connection_manager(
+        self, connection_config: Dict[str, Any]
+    ) -> ConnectionManager | None:
+        return None

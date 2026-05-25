@@ -188,6 +188,11 @@ class SQLiteConnectionManager(SQLConnectionManager):
 
 class SQLiteIntegrationProvider(IntegrationProvider):
 
+    def new_connection_manager(
+        self, connection_config: Dict[str, Any]
+    ) -> SQLiteConnectionManager:
+        return SQLiteConnectionManager(db_path=connection_config["db_path"])
+
     def new_source(
         self, config: PipelineConfig, connection_manager: SQLiteConnectionManager | None
     ) -> Source:

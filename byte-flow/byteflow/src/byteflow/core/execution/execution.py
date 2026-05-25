@@ -34,10 +34,11 @@ def setup_engine(
     return _setup_from_config(
         pipeline_config,
         state_store_provider_key,
-        source_connection_manager,
-        destination_connection_manager,
-        state_store_connection_manager,
-        state_store_config,
+        connections_config=connections,
+        source_connection_manager=source_connection_manager,
+        destination_connection_manager=destination_connection_manager,
+        state_store_connection_manager=state_store_connection_manager,
+        state_store_config=state_store_config,
     )
 
 
@@ -88,6 +89,7 @@ def run_backfill(
 def _setup_from_config(
     pipeline_config: PipelineConfig,
     state_store_provider_key: str,
+    connections_config: Dict[str, Dict[str, Any]],
     source_connection_manager: Optional[ConnectionManager] = None,
     destination_connection_manager: Optional[ConnectionManager] = None,
     state_store_connection_manager: Optional[ConnectionManager] = None,
@@ -96,19 +98,28 @@ def _setup_from_config(
     source_connection_id = pipeline_config.source["connection"]
     source_connection_config = connections_config[source_connection_id]
     source_provider = registry.get_provider(source_connection_config["connector"])
-    destination_provider = registry.get_provider(
-        pipeline_config.destination["connector"]
-    )
+    pipeline_config.source.update(source_connection_config.get("arguments", {}))
+
+    dest_connection_id = pipeline_config.destination["connection"]
+    dest_connection_config = connections_config[dest_connection_id]
+    destination_provider = registry.get_provider(dest_connection_config["connector"])
+    pipeline_config.destination.update(dest_connection_config.get("arguments", {}))
+
     state_store_provider = registry.get_provider(state_store_provider_key)
 
     if source_connection_manager:
         src_conn_mgr = source_connection_manager
     else:
-        src_conn_mgr = source_provider.new_connection_manager(src_cm_config, source_connection_config["arguments"])
+        src_conn_mgr = source_provider.new_connection_manager(source_connection_config["arguments"])
     source = source_provider.new_source(pipeline_config, src_conn_mgr)
+
+    if not destination_connection_manager:
+        destination_connection_manager = destination_provider.new_connection_manager(dest_connection_config["arguments"])
     destination = destination_provider.new_destination(
         pipeline_config, destination_connection_manager
     )
+    if not state_store_connection_manager and state_store_config:
+        state_store_connection_manager = state_store_provider.new_connection_manager(state_store_config)
     state_store = state_store_provider.get_state_store(
         config=state_store_config or {},
         connection_manager=state_store_connection_manager,
