@@ -196,6 +196,10 @@ class MyProvider(IntegrationProvider):
     def new_connection_manager(self, connection_config): ...  # optional
 ```
 
+### Destination idempotency requirement
+
+Destinations **must be idempotent**. Destination implementations must use upsert semantics (insert-or-update on primary key) so that replayed writes converge to the correct state without creating duplicates.
+
 ## License
 
 MIT
