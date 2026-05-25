@@ -25,7 +25,6 @@ def setup_engine(
     state_store_connection_manager: Optional[ConnectionManager] = None,
     state_store_config: Optional[Dict[str, Any]] = None,
 ) -> ReplicationEngine:
-    load_providers()
     connections = _load_connections(Path(config_dir))
     config = _load_config(
         Path(config_dir) / "pipelines", pipeline
@@ -95,6 +94,7 @@ def _setup_from_config(
     state_store_connection_manager: Optional[ConnectionManager] = None,
     state_store_config: Optional[Dict[str, Any]] = None,
 ) -> ReplicationEngine:
+    load_providers()
     source_connection_id = pipeline_config.source["connection"]
     source_connection_config = connections_config[source_connection_id]
     source_provider = registry.get_provider(source_connection_config["connector"])
