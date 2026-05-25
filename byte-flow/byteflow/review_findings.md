@@ -50,7 +50,3 @@ The overlap window (default 120s) assumes records can appear up to 2 minutes "la
 ### 11. `_validate_utc_params` rejects non-UTC aware datetimes, but `_parse_datetime` creates UTC datetimes from naive strings
 
 The validator checks `dt.utcoffset() != timezone.utc.utcoffset(None)`, which rejects any timezone that isn't exactly `+00:00` — including `datetime` objects with equivalent but differently-represented timezones (e.g., `ZoneInfo("UTC")` would fail because `utcoffset()` comparison may differ depending on implementation).
-
-### 12. Dict ordering dependency in `update` and `post` for LocalJson/HttpJson
-
-`LocalJsonResource.update` and `HttpJsonResource.update` rely on `record_key.values()` iteration order to construct filenames/URLs. While Python 3.7+ dicts are insertion-ordered, if two call sites construct the key dict in different orders, the filenames/URLs won't match — causing silent data corruption (writes to wrong record).

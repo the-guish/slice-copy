@@ -117,7 +117,7 @@ def _filter_records(
 
 
 def _record_filename(record: Dict[str, Any], primary_key: List[str]) -> str:
-    parts = [str(record[k]).replace("/", "_") for k in primary_key]
+    parts = [str(record[k]).replace("/", "_") for k in sorted(primary_key)]
     return "__".join(parts) + ".json"
 
 
@@ -171,7 +171,7 @@ class LocalJsonResource(Resource):
     def update(self, record_key: Dict[str, Any], fields: Dict[str, Any]) -> None:
         if not fields:
             return
-        filename = "__".join(str(v).replace("/", "_") for v in record_key.values()) + ".json"
+        filename = "__".join(str(record_key[k]).replace("/", "_") for k in sorted(record_key)) + ".json"
         path = self._resource_dir(self._resource_name) / filename
         if not path.is_file():
             return

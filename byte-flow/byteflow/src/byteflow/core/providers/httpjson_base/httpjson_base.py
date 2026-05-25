@@ -138,7 +138,7 @@ class HttpJsonResource(Resource):
         primary_key: List[str],
     ) -> None:
         for record in records:
-            pk_val = "__".join(str(record[k]) for k in primary_key)
+            pk_val = "__".join(str(record[k]) for k in sorted(primary_key))
             url = f"{self._base_url}/{resource_name}/{pk_val}"
             data = json.dumps(record, default=str).encode()
             req = urllib.request.Request(
@@ -165,7 +165,7 @@ class HttpJsonResource(Resource):
     def update(self, record_key: Dict[str, Any], fields: Dict[str, Any]) -> None:
         if not fields:
             return
-        pk_val = "__".join(str(v) for v in record_key.values())
+        pk_val = "__".join(str(record_key[k]) for k in sorted(record_key))
         url = f"{self._base_url}/{self._resource_name}/{pk_val}"
         data = json.dumps(fields, default=str).encode()
         req = urllib.request.Request(
