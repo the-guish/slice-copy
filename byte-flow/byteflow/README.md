@@ -1,6 +1,6 @@
 # byteflow-core
 
-Lightweight Extract & Load engine for replicating data between sources and destinations with checkpoint-based state tracking.
+Lightweight ETL engine for replicating data between sources and destinations with simple transformations and checkpoint-based state tracking.
 
 ## Install
 
@@ -130,7 +130,7 @@ No Airflow-specific adapters needed. The engine is a plain Python object — cal
 
 ```
 byteflow-core (this package)
-├── contracts    — Source, Destination, StateStore, AuthManager interfaces
+├── contracts    — Source, Destination, StateStore, ConnectionManager interfaces
 ├── engine       — ReplicationEngine (incremental + backfill logic)
 ├── execution    — setup_engine() entry point, YAML config loading
 ├── registry     — Plugin discovery via entry points
@@ -152,9 +152,9 @@ my_connector = "my_package.provider:MyProvider"
 from byteflow.core.contracts.interfaces import IntegrationProvider, Source, Destination, StateStore
 
 class MyProvider(IntegrationProvider):
-    def new_source(self, config, auth_manager): ...
-    def new_destination(self, config, auth_manager): ...
-    def get_state_store(self, config, auth_manager): ...
+    def new_source(self, config, connection_manager): ...
+    def new_destination(self, config, connection_manager): ...
+    def get_state_store(self, config, connection_manager): ...
 ```
 
 ## License

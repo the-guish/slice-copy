@@ -7,9 +7,9 @@ from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from byteflow.core.contracts.interfaces import (
-    AuthManager,
+    ConnectionManager,
     Destination,
-    HTTPAuthManager,
+    HTTPConnectionManager,
     IntegrationProvider,
     Page,
     Resource,
@@ -103,9 +103,9 @@ def _filter_records(
     return out
 
 
-def _build_auth_headers(cfg: dict, auth_manager: Optional[AuthManager]) -> dict:
-    if isinstance(auth_manager, HTTPAuthManager):
-        return auth_manager.get_auth_headers()
+def _build_auth_headers(cfg: dict, connection_manager: Optional[ConnectionManager]) -> dict:
+    if isinstance(connection_manager, HTTPConnectionManager):
+        return connection_manager.get_auth_headers()
     token = cfg.get("secret_token")
     if token:
         return {"Authorization": f"Bearer {token}"}
@@ -150,10 +150,22 @@ class HttpJsonResource(Resource):
             with urllib.request.urlopen(req):
                 pass
 
-    def update(self, record_id: Dict[str, Any], fields: Dict[str, Any]) -> None:
+    def post(self, record: Dict[str, Any]) -> None:
+        url = f"{self._base_url}/{self._resource_name}"
+        data = json.dumps(record, default=str).encode()
+        req = urllib.request.Request(
+            url,
+            data=data,
+            headers={**self._auth_headers, "Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req):
+            pass
+
+    def update(self, record_key: Dict[str, Any], fields: Dict[str, Any]) -> None:
         if not fields:
             return
-        pk_val = "__".join(str(v) for v in record_id.values())
+        pk_val = "__".join(str(v) for v in record_key.values())
         url = f"{self._base_url}/{self._resource_name}/{pk_val}"
         data = json.dumps(fields, default=str).encode()
         req = urllib.request.Request(
@@ -275,10 +287,10 @@ class HttpJsonStateStore(StateStore):
 class HttpJsonIntegrationProvider(IntegrationProvider):
 
     def new_source(
-        self, config: PipelineConfig, auth_manager: Optional[AuthManager] = None
+        self, config: PipelineConfig, connection_manager: Optional[ConnectionManager] = None
     ) -> Source:
         src_cfg = config.source
-        auth_headers = _build_auth_headers(src_cfg, auth_manager)
+        auth_headers = _build_auth_headers(src_cfg, connection_manager)
         resource = HttpJsonResource(
             base_url=src_cfg["base_url"],
             auth_headers=auth_headers,
@@ -290,10 +302,10 @@ class HttpJsonIntegrationProvider(IntegrationProvider):
         )
 
     def new_destination(
-        self, config: PipelineConfig, auth_manager: Optional[AuthManager] = None
+        self, config: PipelineConfig, connection_manager: Optional[ConnectionManager] = None
     ) -> Destination:
         dst_cfg = config.destination
-        auth_headers = _build_auth_headers(dst_cfg, auth_manager)
+        auth_headers = _build_auth_headers(dst_cfg, connection_manager)
         resource = HttpJsonResource(
             base_url=dst_cfg["base_url"],
             auth_headers=auth_headers,
@@ -307,6 +319,6 @@ class HttpJsonIntegrationProvider(IntegrationProvider):
         )
 
     def get_state_store(
-        self, config: Dict[str, Any], auth_manager: Optional[AuthManager] = None
+        self, config: Dict[str, Any], connection_manager: Optional[ConnectionManager] = None
     ) -> StateStore:
         return HttpJsonStateStore()

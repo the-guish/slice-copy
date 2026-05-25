@@ -1,20 +1,24 @@
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from byteflow.core.contracts.interfaces import Destination, Resource
 from byteflow.core.contracts.types import FieldType, PipelineConfig, Schema
 from byteflow.core.execution.execution import (
     _build_pipeline_config,
     _load_config,
+    _load_connections,
+    _resolve_connections,
     _setup_from_config,
 )
-from byteflow.core.registry.registry import load_providers
+from byteflow.core.engine.engine import ReplicationEngine
+from byteflow.core.registry.registry import load_providers, registry
 from tests.utils.http_api_mock import HttpApiMock
+from byteflow.core.providers.sqlite import sqlite
 
 CONFIG_DIR = Path(__file__).parent / "config"
+PIPELINES_DIR = CONFIG_DIR / "pipelines"
 SOURCE_DB = Path("/tmp/chocolate_factory_source.db")
 WAREHOUSE_DB = Path("/tmp/chocolate_factory_warehouse.db")
 STATE_DB = Path("/tmp/chocolate_factory_state.db")
@@ -72,18 +76,6 @@ SEED_RECORDS: List[Dict[str, Any]] = [
     },
 ]
 
-WIDE_BEGIN = datetime(1970, 1, 1)
-WIDE_END = datetime(9999, 12, 31)
-
-def _to_dt(val: Any) -> Any:
-    if not isinstance(val, str):
-        return val
-    try:
-        dt = datetime.fromisoformat(val)
-        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-    except (ValueError, TypeError):
-        return val
-
 
 def _convert_records(schema: Schema, records: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     converted = []
@@ -121,10 +113,12 @@ def test_chocolate_factory_incremental_then_backfill():
         path.unlink(missing_ok=True)
 
     load_providers()
-    config = _load_config(CONFIG_DIR, "orders")
+    connections = _load_connections(CONFIG_DIR)
+    config = _load_config(PIPELINES_DIR, "orders")
+    config = _resolve_connections(config, connections)
     pipeline_config = _build_pipeline_config("orders", config)
     incremental_then_backfill(
-        pipeline_config, "sqlite", SimpleNamespace(db_path=str(STATE_DB))
+        pipeline_config, "sqlite", {"db_path": str(STATE_DB)}
     )
 
 
@@ -133,7 +127,9 @@ def test_chocolate_factory_http():
     STATE_DB.unlink(missing_ok=True)
 
     load_providers()
-    config = _load_config(CONFIG_DIR, "orders")
+    connections = _load_connections(CONFIG_DIR)
+    config = _load_config(PIPELINES_DIR, "orders")
+    config = _resolve_connections(config, connections)
     pipeline_config = _build_pipeline_config("orders", config)
     pipeline_config.destination["connector"] = "httpjson_base"
     pipeline_config.destination["base_url"] = f"http://localhost:{HTTP_PORT}"
@@ -142,7 +138,7 @@ def test_chocolate_factory_http():
     mock_server = HttpApiMock(secret_token=HTTP_TOKEN, port=HTTP_PORT)
     try:
         incremental_then_backfill(
-            pipeline_config, "sqlite", SimpleNamespace(db_path=str(STATE_DB))
+            pipeline_config, "sqlite", {"db_path": str(STATE_DB)}
         )
     finally:
         mock_server.stop()
@@ -153,26 +149,28 @@ def test_chocolate_factory_json():
         shutil.rmtree(d, ignore_errors=True)
 
     load_providers()
-    config = _load_config(CONFIG_DIR, "orders")
+    connections = _load_connections(CONFIG_DIR)
+    config = _load_config(PIPELINES_DIR, "orders")
+    config = _resolve_connections(config, connections)
     pipeline_config = _build_pipeline_config("orders", config)
     pipeline_config.source["connector"] = "local_json"
     pipeline_config.source["data_dir"] = str(SOURCE_JSON_DIR)
     pipeline_config.destination["connector"] = "local_json"
     pipeline_config.destination["data_dir"] = str(WAREHOUSE_JSON_DIR)
     incremental_then_backfill(
-        pipeline_config, "local_json", SimpleNamespace(data_dir=str(JSON_STATE_DIR))
+        pipeline_config, "local_json", {"data_dir": str(JSON_STATE_DIR)}
     )
 
 
 def incremental_then_backfill(
-    pipeline_config: PipelineConfig, state_store_provider_key, state_store_auth_manager
+    pipeline_config: PipelineConfig, state_store_provider_key, state_store_config
 ):
     converted_records = _convert_records(ORDERS_SCHEMA, SEED_RECORDS)
 
     engine = _setup_from_config(
         pipeline_config,
         state_store_provider_key=state_store_provider_key,
-        state_store_auth_manager=state_store_auth_manager,
+        state_store_config=state_store_config,
     )
 
     destination: Destination = engine._destination  # type: ignore
@@ -197,10 +195,76 @@ def incremental_then_backfill(
         "updated_at": now,
         "created_at": now,
     }
-    src_resource.upsert("orders", [new_record], ["order_id"])
+    src_resource.post(new_record)
 
     engine.run_backfill()
     assert _read_destination_sorted(destination) == seed_state(2, 3, 4)
 
     engine.run_incremental()
     assert _read_destination_sorted(destination) == seed_state(2, 3, 4) + [new_record]
+
+
+def test_sqlite_one_increment():
+    load_providers()
+    config_data = _load_config(PIPELINES_DIR, "orders")
+    config = _build_pipeline_config("orders", config_data)
+    provider = registry.get_provider("sqlite")
+    conn_manager = sqlite.SQLiteConnectionManager("/tmp/chocolate_factory_source.db")
+    source = provider.new_source(config, conn_manager)
+
+"""
+def run_first_incremental(source_provider: str, destination_provider: str, state_provider_str: str):
+    pipeline_config_filepath="tests/integration/chocolate_factory/config/pipelines/orders.yaml"
+
+    
+    src_resource.prepare("orders", ORDERS_SCHEMA, ["order_id"])
+    src_resource.upsert("orders", converted_records, ["order_id"])
+
+    engine.run_incremental()
+    assert _read_destination_sorted(destination) == seed_state()
+
+    engine.run_backfill()
+    assert _read_destination_sorted(destination) == seed_state(2, 3)
+
+    now = datetime.now(timezone.utc)
+    new_record = {
+        "order_id": 5,
+        "customer_id": 500,
+        "ordered_date": now.date(),
+        "amount": 59.99,
+        "updated_at": now,
+        "created_at": now,
+    }
+    src_resource.post(new_record)
+
+    engine.run_backfill()
+    assert _read_destination_sorted(destination) == seed_state(2, 3, 4)
+
+    engine.run_incremental()
+    assert _read_destination_sorted(destination) == seed_state(2, 3, 4) + [new_record]
+
+
+def setup_test_engine() -> Tuple[ReplicationEngine, Resource, Destination]:
+    source_provider = registry.get_provider(pipeline_config.source["connector"])
+    destination_provider = registry.get_provider(
+        pipeline_config.destination["connector"]
+    )
+    state_store_provider = registry.get_provider(state_store_provider_key)
+    source = source_provider.new_source(pipeline_config, source_connection_manager)
+    destination = destination_provider.new_destination(
+        pipeline_config, destination_connection_manager
+    )
+    state_store = state_store_provider.get_state_store(
+        config=state_store_config or {},
+        connection_manager=state_store_connection_manager,
+    )
+    return ReplicationEngine(
+        source=source,
+        destination=destination,
+        config=pipeline_config,
+        state_store=state_store,
+    )
+
+
+    return engine, src_resource, destination
+"""

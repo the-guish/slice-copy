@@ -8,11 +8,12 @@ from byteflow.core.providers.sql_base.sql_resource import SQLResource
 from byteflow.core.providers.sql_base.sql_destination import SQLDestination
 from byteflow.core.providers.sql_base.sql_source import SQLSource
 from byteflow.core.contracts.interfaces import (
-    AuthManager,
+    ConnectionManager,
     Destination,
     IntegrationProvider,
     Page,
     Source,
+    SQLConnectionManager,
     StateStore,
 )
 from byteflow.core.contracts.types import FieldType, PipelineConfig, Schema
@@ -172,13 +173,26 @@ class SQLiteResource(SQLResource):
         ])
 
 
+class SQLiteConnectionManager(SQLConnectionManager):
+
+    def __init__(self, db_path: str) -> None:
+        self._db_path = db_path
+
+    @property
+    def db_path(self) -> str:
+        return self._db_path
+
+    def get_connection(self) -> Any:
+        return sqlite3.connect(self._db_path)
+
+
 class SQLiteIntegrationProvider(IntegrationProvider):
 
     def new_source(
-        self, config: PipelineConfig, auth_manager: AuthManager | None
+        self, config: PipelineConfig, connection_manager: SQLiteConnectionManager | None
     ) -> Source:
         resource = SQLiteResource(
-            db_path=config.source["db_path"],
+            db_path=connection_manager.db_path,
             resource_name=config.resource,
             schema=config.source.get("schema"),
         )
@@ -188,7 +202,7 @@ class SQLiteIntegrationProvider(IntegrationProvider):
         )
 
     def new_destination(
-        self, config: PipelineConfig, auth_manager: AuthManager | None
+        self, config: PipelineConfig, connection_manager: ConnectionManager | None
     ) -> Destination:
         rs = config.replication_strategy
         resource = SQLiteResource(
@@ -203,12 +217,18 @@ class SQLiteIntegrationProvider(IntegrationProvider):
         )
 
     def get_state_store(
-        self, config: Dict[str, Any], auth_manager: AuthManager | None
+        self, config: Dict[str, Any], connection_manager: ConnectionManager | None
     ) -> StateStore:
-        if not auth_manager:
-            raise ValueError(f"auth_manager is required for sqlite state_store")
+        db_path = config.get("db_path")
+        if db_path is None and isinstance(connection_manager, SQLConnectionManager):
+            conn = connection_manager.get_connection()
+            db_path = conn.database if hasattr(conn, "database") else str(conn)
+        if db_path is None:
+            raise ValueError(
+                "sqlite state_store requires 'db_path' in config or a SQLConnectionManager"
+            )
         resource = SQLiteResource(
-            db_path=auth_manager.db_path,
+            db_path=db_path,
             resource_name="byteflow_checkpoints",
             schema=config.get("schema"),
         )

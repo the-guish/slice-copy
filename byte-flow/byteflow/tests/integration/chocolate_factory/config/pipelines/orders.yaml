@@ -1,10 +1,8 @@
 source:
-  connector: sqlite
-  db_path: /tmp/chocolate_factory_source.db
+  connection: sqlite_test_source
 
 destination:
-  connector: sqlite
-  db_path: /tmp/chocolate_factory_warehouse.db
+  connection: sqlite_test_warehouse
 
 resource: orders
 

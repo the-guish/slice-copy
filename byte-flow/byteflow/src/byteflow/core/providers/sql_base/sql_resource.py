@@ -98,13 +98,23 @@ class SQLResource(Resource):
         rows = [tuple(record[c] for c in columns) for record in records]
         self.executemany(sql, rows)
 
-    def update(self, record_id: Dict[str, Any], fields: Dict[str, Any]) -> None:
+    def post(self, record: Dict[str, Any]) -> None:
+        columns = list(record.keys())
+        p = self.param_marker
+        placeholders = ", ".join(p for _ in columns)
+        col_list = ", ".join(columns)
+        self.execute_write(
+            f"INSERT INTO {self.qualify(self._resource_name)} ({col_list}) VALUES ({placeholders})",
+            list(record.values()),
+        )
+
+    def update(self, record_key: Dict[str, Any], fields: Dict[str, Any]) -> None:
         if not fields:
             return
         p = self.param_marker
         set_clause = ", ".join(f"{col} = {p}" for col in fields)
-        where_clause = " AND ".join(f"{col} = {p}" for col in record_id)
-        params: List[Any] = list(fields.values()) + list(record_id.values())
+        where_clause = " AND ".join(f"{col} = {p}" for col in record_key)
+        params: List[Any] = list(fields.values()) + list(record_key.values())
         self.execute_write(
             f"UPDATE {self.qualify(self._resource_name)} SET {set_clause} WHERE {where_clause}",
             params,

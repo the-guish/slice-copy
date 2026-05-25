@@ -56,7 +56,24 @@ class Resource(ABC):
     ) -> Page: ...
 
     @abstractmethod
-    def update(self, record_id: Dict[str, Any], fields: Dict[str, Any]) -> None: ...
+    def post(self, record: Dict[str, Any]) -> None:
+        """Insert a single new record.
+
+        Args:
+            record: Column-value pairs for the new record.
+        """
+        ...
+
+    @abstractmethod
+    def update(self, record_key: Dict[str, Any], fields: Dict[str, Any]) -> None:
+        """Update specific fields of a record identified by a composite key.
+
+        Args:
+            record_key: Column-value pairs that uniquely identify the record
+                        (supports composite keys, e.g. {"org_id": 1, "user_id": 42}).
+            fields: Column-value pairs to set on the matched record.
+        """
+        ...
 
 
 class Source(ABC):
@@ -102,16 +119,19 @@ class StateStore(ABC):
     def set_checkpoint(self, checkpoint: Checkpoint) -> None: ...
 
 
-class AuthManager(ABC):
+class ConnectionManager(ABC):
+    """Owns connection details (credentials, endpoints, paths) for a
+    single storage system.  Shared across pipelines that target the same
+    backend so connections are created once and reused."""
     pass
 
 
-class SQLAuthManager(AuthManager):
+class SQLConnectionManager(ConnectionManager):
     @abstractmethod
     def get_connection(self) -> Any: ...
 
 
-class HTTPAuthManager(AuthManager):
+class HTTPConnectionManager(ConnectionManager):
     @abstractmethod
     def get_auth_headers(self) -> dict[str, str]: ...
 
@@ -119,15 +139,15 @@ class HTTPAuthManager(AuthManager):
 class IntegrationProvider(ABC):
     @abstractmethod
     def new_source(
-        self, config: PipelineConfig, auth_manager: AuthManager | None
+        self, config: PipelineConfig, connection_manager: ConnectionManager | None
     ) -> Source: ...
 
     @abstractmethod
     def new_destination(
-        self, config: PipelineConfig, auth_manager: AuthManager | None
+        self, config: PipelineConfig, connection_manager: ConnectionManager | None
     ) -> Destination: ...
 
     @abstractmethod
     def get_state_store(
-        self, config: Dict[str, Any], auth_manager: AuthManager | None
+        self, config: Dict[str, Any], connection_manager: ConnectionManager | None
     ) -> StateStore: ...

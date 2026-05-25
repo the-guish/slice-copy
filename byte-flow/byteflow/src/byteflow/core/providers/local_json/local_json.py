@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from byteflow.core.contracts.interfaces import (
-    AuthManager,
+    ConnectionManager,
     Destination,
     IntegrationProvider,
     Page,
@@ -158,10 +158,20 @@ class LocalJsonResource(Resource):
             with path.open("w", encoding="utf-8") as fh:
                 json.dump(record, fh, default=str)
 
-    def update(self, record_id: Dict[str, Any], fields: Dict[str, Any]) -> None:
+    def post(self, record: Dict[str, Any]) -> None:
+        resource_dir = self._resource_dir(self._resource_name)
+        resource_dir.mkdir(parents=True, exist_ok=True)
+        filename = "__".join(
+            str(v).replace("/", "_") for v in record.values()
+        ) + ".json"
+        path = resource_dir / filename
+        with path.open("w", encoding="utf-8") as fh:
+            json.dump(record, fh, default=str)
+
+    def update(self, record_key: Dict[str, Any], fields: Dict[str, Any]) -> None:
         if not fields:
             return
-        filename = "__".join(str(v).replace("/", "_") for v in record_id.values()) + ".json"
+        filename = "__".join(str(v).replace("/", "_") for v in record_key.values()) + ".json"
         path = self._resource_dir(self._resource_name) / filename
         if not path.is_file():
             return
@@ -310,7 +320,7 @@ class LocalJsonStateStore(StateStore):
 class LocalJsonIntegrationProvider(IntegrationProvider):
 
     def new_source(
-        self, config: PipelineConfig, auth_manager: AuthManager | None
+        self, config: PipelineConfig, connection_manager: ConnectionManager | None
     ) -> Source:
         rs = config.replication_strategy
         resource = LocalJsonResource(
@@ -323,7 +333,7 @@ class LocalJsonIntegrationProvider(IntegrationProvider):
         )
 
     def new_destination(
-        self, config: PipelineConfig, auth_manager: AuthManager | None
+        self, config: PipelineConfig, connection_manager: ConnectionManager | None
     ) -> Destination:
         rs = config.replication_strategy
         resource = LocalJsonResource(
@@ -337,6 +347,6 @@ class LocalJsonIntegrationProvider(IntegrationProvider):
         )
 
     def get_state_store(
-        self, config: Dict[str, Any], auth_manager: AuthManager | None
+        self, config: Dict[str, Any], connection_manager: ConnectionManager | None
     ) -> StateStore:
-        return LocalJsonStateStore(data_dir=Path(auth_manager.data_dir))
+        return LocalJsonStateStore(data_dir=Path(config["data_dir"]))
