@@ -7,3 +7,19 @@ sqlite_test_warehouse:
   connector: sqlite
   arguments:
     db_path: /tmp/chocolate_factory_warehouse.db
+
+json_test_source:
+  connector: local_json
+  arguments:
+    data_dir: /tmp/chocolate_factory_source_json
+
+json_test_destination:
+  connector: local_json
+  arguments:
+    data_dir: /tmp/chocolate_factory_warehouse_json
+
+http_test_destination:
+  connector: httpjson_base
+  arguments:
+    base_url: http://localhost:18766
+    secret_token: chocolate-http-token

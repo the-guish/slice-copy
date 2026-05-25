@@ -129,14 +129,6 @@ def test_chocolate_factory_http():
     connections = _load_connections(CONFIG_DIR)
     config = _load_config(PIPELINES_DIR, "orders")
     pipeline_config = _build_pipeline_config("orders", config)
-
-    connections["http_test_destination"] = {
-        "connector": "httpjson_base",
-        "arguments": {
-            "base_url": f"http://localhost:{HTTP_PORT}",
-            "secret_token": HTTP_TOKEN,
-        },
-    }
     pipeline_config.destination["connection"] = "http_test_destination"
 
     mock_server = HttpApiMock(secret_token=HTTP_TOKEN, port=HTTP_PORT)
@@ -154,16 +146,7 @@ def test_chocolate_factory_json():
         shutil.rmtree(d, ignore_errors=True)
 
     load_providers()
-    connections = {
-        "json_test_source": {
-            "connector": "local_json",
-            "arguments": {"data_dir": str(SOURCE_JSON_DIR)},
-        },
-        "json_test_destination": {
-            "connector": "local_json",
-            "arguments": {"data_dir": str(WAREHOUSE_JSON_DIR)},
-        },
-    }
+    connections = _load_connections(CONFIG_DIR)
     config = _load_config(PIPELINES_DIR, "orders")
     pipeline_config = _build_pipeline_config("orders", config)
     pipeline_config.source["connection"] = "json_test_source"
