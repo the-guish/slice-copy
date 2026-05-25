@@ -10,4 +10,5 @@ replication_strategy:
   primary_key:
     - customer_id
   seek_from: 2026-01-01T00:00:00
+  seek_key: created_at
   update_key: updated_at
