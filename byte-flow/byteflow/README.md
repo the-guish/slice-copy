@@ -1,6 +1,6 @@
 # byteflow-core
 
-Lightweight ETL engine for replicating data between sources and destinations with simple transformations and checkpoint-based state tracking.
+Lightweight ETL engine for replicating data between sources and destinations with checkpoint-based state tracking.
 
 ## Install
 
@@ -12,41 +12,80 @@ pip install byteflow-core
 
 ```python
 from pathlib import Path
-from byteflow.core.execution.execution import setup_engine
+from byteflow.core.execution.execution import run_incremental, run_backfill
 
-engine = setup_engine(
-    config_dir=Path("pipelines/"),
+run_incremental(
+    config_dir=Path("config/"),
     pipeline="orders",
     state_store_provider_key="sqlite",
     state_store_config={"db_path": "/tmp/byteflow_state.db"},
 )
 
-engine.run_incremental()
-engine.run_backfill()
+# or
+
+run_backfill(
+    config_dir=Path("config/"),
+    pipeline="orders",
+    state_store_provider_key="sqlite",
+    state_store_config={"db_path": "/tmp/byteflow_state.db"},
+)
 ```
 
-### Pipeline YAML
+### Configuration
+
+byteflow uses two YAML files: **connections** for credentials/endpoints and **pipelines** for replication logic.
+
+#### `config/connections.yaml`
 
 ```yaml
-# pipelines/orders.yaml
-source:
+my_source:
+  connector: sqlite                  # Must match a registered provider key
+  arguments:
+    db_path: /var/data/source.db
+
+my_warehouse:
   connector: sqlite
-  db_path: /var/data/source.db
+  arguments:
+    db_path: /var/data/warehouse.db
+```
+
+#### `config/pipelines/orders.yaml`
+
+```yaml
+source:
+  connection: my_source              # References a connections.yaml entry
 
 destination:
-  connector: sqlite
-  db_path: /var/data/warehouse.db
+  connection: my_warehouse
 
 resource: orders
 
 replication_strategy:
   primary_key:
     - order_id
-  seek_from: 2024-01-01T00:00:00
+  backfill_seek_from: 2024-01-01T00:00:00+00:00  # Must be timezone-aware
   update_key: updated_at
   # Optional: enables windowed backfill
   seek_key: created_at
   seek_time_span: daily  # hourly | daily | monthly
+```
+
+### Custom Connection Managers
+
+Instead of relying on connections.yaml, you can pass your own `ConnectionManager` instances:
+
+```python
+from byteflow.core.execution.execution import setup_engine
+from byteflow.core.providers.sqlite.sqlite import SQLiteConnectionManager
+
+engine = setup_engine(
+    config_dir=Path("config/"),
+    pipeline="orders",
+    state_store_provider_key="sqlite",
+    source_connection_manager=SQLiteConnectionManager("/var/data/source.db"),
+    destination_connection_manager=SQLiteConnectionManager("/var/data/warehouse.db"),
+    state_store_connection_manager=SQLiteConnectionManager("/tmp/state.db"),
+)
 ```
 
 ## Replication Modes
@@ -71,12 +110,12 @@ Captures new and updated records since the last run.
 engine.run_backfill()
 ```
 
-Fills in historical data from `seek_from` forward, one seek window at a time.
+Fills in historical data from `backfill_seek_from` forward, one seek window at a time.
 
 - **Requires** an existing incremental checkpoint — backfill always trails behind incremental to guarantee no gaps.
 - **Upper bound**: backfill targets up to the timestamp the incremental mode was called for the very first time.
 - Supports two strategies:
-  - **Full** (no `seek_key`): reads the full historical range `[seek_from, projected_end)` in one page.
+  - **Full** (no `seek_key`): reads the full historical range `[backfill_seek_from, projected_end)` in one page.
   - **Windowed** (`seek_key` + `seek_time_span`): advances one datetime window per invocation (e.g., one day at a time), enabling safe restarts and bounded memory usage.
 - Each completed seek window persists its own checkpoint, so work is never repeated.
 
@@ -86,7 +125,7 @@ The typical pattern is:
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  seek_from          backfill cursor →       now              │
+│  backfill_seek_from   backfill cursor →     now              │
 │  ├──────────────────────┤                    │              │
 │        backfill range        incremental ──→ │              │
 └─────────────────────────────────────────────────────────────┘
@@ -116,7 +155,7 @@ from byteflow.core.execution.execution import run_incremental
 
 @task
 def sync_orders():
-  run_incremental(
+    run_incremental(
         config_dir=Path("/opt/airflow/pipelines"),
         pipeline="orders",
         state_store_provider_key="sqlite",
@@ -130,12 +169,11 @@ No Airflow-specific adapters needed. The engine is a plain Python object — cal
 
 ```
 byteflow-core (this package)
-├── contracts    — Source, Destination, StateStore, ConnectionManager interfaces
+├── contracts    — Page, Source, Destination, StateStore, ConnectionManager interfaces
 ├── engine       — ReplicationEngine (incremental + backfill logic)
-├── execution    — setup_engine() entry point, YAML config loading
+├── execution    — setup_engine(), run_incremental(), run_backfill() entry points
 ├── registry     — Plugin discovery via entry points
 └── providers    — Built-in: sqlite, local_json, httpjson_base
-
 ```
 
 ## Extending
@@ -155,6 +193,7 @@ class MyProvider(IntegrationProvider):
     def new_source(self, config, connection_manager): ...
     def new_destination(self, config, connection_manager): ...
     def get_state_store(self, config, connection_manager): ...
+    def new_connection_manager(self, connection_config): ...  # optional
 ```
 
 ## License
