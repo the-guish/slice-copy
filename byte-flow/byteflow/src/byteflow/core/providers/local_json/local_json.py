@@ -127,6 +127,7 @@ class LocalJsonResource(Resource):
         self._data_dir = Path(data_dir)
         self._resource_name = resource_name
         self._schemas: Dict[str, Schema] = {}
+        self._primary_keys: Dict[str, List[str]] = {}
 
     def introspect_fields(self, resource_name: str) -> Dict[str, FieldType]:
         records = _read_records(
@@ -141,6 +142,7 @@ class LocalJsonResource(Resource):
         self, resource_name: str, schema: Schema, primary_key: List[str]
     ) -> None:
         self._schemas[resource_name] = schema
+        self._primary_keys[resource_name] = primary_key
         self._resource_dir(resource_name).mkdir(parents=True, exist_ok=True)
 
     def upsert(
@@ -161,9 +163,12 @@ class LocalJsonResource(Resource):
     def post(self, record: Dict[str, Any]) -> None:
         resource_dir = self._resource_dir(self._resource_name)
         resource_dir.mkdir(parents=True, exist_ok=True)
-        filename = "__".join(
-            str(v).replace("/", "_") for v in record.values()
-        ) + ".json"
+        pk = self._primary_keys.get(self._resource_name)
+        if pk is None:
+            raise RuntimeError(
+                f"primary key unknown for '{self._resource_name}'; call prepare() first"
+            )
+        filename = _record_filename(record, pk)
         path = resource_dir / filename
         with path.open("w", encoding="utf-8") as fh:
             json.dump(record, fh, default=str)
