@@ -3,16 +3,6 @@
 ## P0 — Critical Bugs
 
 
-### 3. `get_state_store` crashes — reads `auth_manager.db_path` when `auth_manager` is `None`
-
-**Files**: `sqlite.py`, `local_json.py` (`get_state_store` methods)
-
-The README Quick Start passes `state_store_config={"db_path": "..."}` with no `state_store_auth_manager`. The provider reads `auth_manager.db_path`, which raises `AttributeError: 'NoneType' object has no attribute 'db_path'`.
-
-**Fix**: Read `db_path` / `data_dir` from the `config` dict, falling back to `auth_manager` only when present.
-
-
----
 
 ### 5. Retroactive inserts with old timestamps are never caught
 
@@ -39,12 +29,4 @@ After the first full backfill completes (`page_end = project_end`), subsequent c
 **File**: `engine.py`, `_next_date_seek_window()`
 
 With `seek_from = 2024-01-15T10:30:00` and `seek_time_span = daily`, windows are `[10:30, 10:30)` instead of midnight-to-midnight. Labels like `"2024-01-15"` are misleading. Monthly windows snap `end` to the 1st of the next month, making the first window a partial month.
-
----
-
-### 8. String datetime comparison breaks across ISO format variants
-
-**Files**: `httpjson_base.py`, `local_json.py` — `_to_comparable()`
-
-`_to_comparable` converts datetimes using `isoformat(sep=" ")` (space separator), but JSON record values typically use `T` separator. Since `"T" > " "` in ASCII, comparisons produce incorrect results.
 
