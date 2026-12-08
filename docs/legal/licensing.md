@@ -8,6 +8,9 @@ slice-copy is under the Apache License 2.0.
 - NOTICE holds the copyright line: `Copyright The slice-copy Authors`.
 - AUTHORS.md lists the authors.
 - Each Python package names the licence in its `pyproject.toml`: `license = "Apache-2.0"`.
+- Each package under `packages/` holds copies of LICENSE and NOTICE, and names both in its
+  `license-files`. Its wheel and sdist then carry them. `scripts/check-licence-copies.sh` checks
+  that the copies match the root files.
 
 A contribution comes in under Apache-2.0, and its contributor keeps the copyright
 (CONTRIBUTING.md, "Licence").

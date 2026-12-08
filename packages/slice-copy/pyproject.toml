@@ -1,0 +1,79 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "slice-copy"
+version = "0.1.0"
+description = "Extract and Load framework for synchronizing data sources"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Luis Castro", email = "dev@guish.in" }]
+requires-python = ">=3.10"
+dependencies = ["pyyaml>=6.0"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Database",
+]
+
+[project.urls]
+Homepage = "https://github.com/the-guish/slice-copy"
+Source = "https://github.com/the-guish/slice-copy"
+
+[project.optional-dependencies]
+pandas = ["pandas>=2.0"]
+
+[project.entry-points."slice_copy.providers"]
+sqlite = "slice_copy.core.providers.sqlite.sqlite:SQLiteIntegrationProvider"
+local_json = "slice_copy.core.providers.local_json.local_json:LocalJsonIntegrationProvider"
+httpjson_base = "slice_copy.core.providers.httpjson_base.httpjson_base:HttpJsonIntegrationProvider"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/slice_copy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.importlinter]
+root_package = "slice_copy"
+
+[[tool.importlinter.contracts]]
+name = "Top-level layered architecture"
+type = "layers"
+layers = [
+    "slice_copy.core.execution",
+    "slice_copy.core.engine | slice_copy.core.registry | slice_copy.core.providers",
+    "slice_copy.core.contracts",
+]
+
+[[tool.importlinter.contracts]]
+name = "contracts internal layers"
+type = "layers"
+containers = ["slice_copy.core.contracts"]
+layers = [
+    "page",
+    "interfaces",
+    "types | exceptions",
+]
+
+[[tool.importlinter.contracts]]
+name = "providers internal layers"
+type = "layers"
+containers = ["slice_copy.core.providers"]
+layers = [
+    "sqlite | local_json | httpjson_base",
+    "sql_base",
+]
+
+[[tool.importlinter.contracts]]
+name = "sql_base internal layers"
+type = "layers"
+containers = ["slice_copy.core.providers.sql_base"]
+layers = [
+    "sql_source | sql_destination | sql_state_store",
+    "sql_resource",
+]

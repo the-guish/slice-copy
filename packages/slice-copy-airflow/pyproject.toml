@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "slice-copy-airflow"
+version = "0.1.0"
+description = "Apache Airflow integration for slice-copy"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "Luis Castro", email = "dev@guish.in" }]
+requires-python = ">=3.10"
+dependencies = [
+    "slice-copy>=0.1.0",
+    "apache-airflow>=2.8",
+]
+classifiers = [
+    "Development Status :: 1 - Planning",
+    "Framework :: Apache Airflow",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Homepage = "https://github.com/the-guish/slice-copy"
+Source = "https://github.com/the-guish/slice-copy"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/slice_copy_airflow"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
