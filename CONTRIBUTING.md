@@ -40,6 +40,21 @@ line. The author is the developer, who signs off and answers for the change.
 A pull request names the tools instead. Its description ends with a line holding `---`, then
 `Generated with <tools>`, with no link.
 
+## Packages and tests
+
+The packages share one uv workspace: the root `pyproject.toml` lists them, and ships no code. Each
+package lives in its folder under `packages/`, and has its own version.
+
+    uv sync
+    uv run pytest packages/slice-copy
+    (cd packages/slice-copy && uv run lint-imports)
+    scripts/check-licence-copies.sh
+
+Each package builds on its own:
+
+    uv build --package slice-copy
+    uv build --package slice-copy-airflow
+
 ## Licence
 
 slice-copy is under the Apache License 2.0 (LICENSE, docs/legal/licensing.md). A contribution
