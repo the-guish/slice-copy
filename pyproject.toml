@@ -1,0 +1,23 @@
+# The uv workspace of the Python packages. The root ships no code of its own: each package lives
+# in its folder under packages/, and is published to PyPI on its own.
+
+[tool.uv.workspace]
+members = [
+    "packages/slice-copy",
+    "packages/slice-copy-airflow",
+]
+
+[tool.uv.sources]
+slice-copy = { workspace = true }
+slice-copy-airflow = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "autoflake>=2.3",
+    "black>=24.0",
+    "import-linter>=2.0",
+    "isort>=5.13",
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "slice-copy",
+]
