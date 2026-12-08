@@ -202,4 +202,5 @@ Destinations **must be idempotent**. Destination implementations must use upsert
 
 ## License
 
-MIT
+Apache License 2.0: see [LICENSE](../../LICENSE) and
+[docs/legal/licensing.md](../../docs/legal/licensing.md).

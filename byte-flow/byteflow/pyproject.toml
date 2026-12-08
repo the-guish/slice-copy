@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 name = "byteflow-core"
 version = "0.1.0"
 description = "Extract and Load framework for synchronizing data sources"
+license = "Apache-2.0"
 requires-python = ">=3.10"
 dependencies = ["pyyaml>=6.0"]
 
